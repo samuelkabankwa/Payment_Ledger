@@ -4,6 +4,8 @@
 import {
   TABLES,
   countRecords,
+  looksLikeZip,
+  readBackupFile,
   createShareFile,
   planImport,
   readShareFile,
@@ -40,9 +42,13 @@ export async function downloadShareFile(): Promise<ShareManifest['counts']> {
   return countRecords(data);
 }
 
-/** Opens a share file and works out what it would change. Saves nothing. */
+/**
+ * Opens a share file (.pledger) or a backup (.json, from this app or the old
+ * server) and works out what it would change. Saves nothing.
+ */
 export async function previewShareFile(file: Blob): Promise<{ file: ShareFile; plan: ImportPlan }> {
-  const shared = await readShareFile(new Uint8Array(await file.arrayBuffer()));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const shared = looksLikeZip(bytes) ? await readShareFile(bytes) : readBackupFile(new TextDecoder().decode(bytes));
   const device = await getDevice();
   return { file: shared, plan: planImport(await db.snapshot(), shared, device.device_id) };
 }

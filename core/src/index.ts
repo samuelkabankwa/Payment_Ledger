@@ -10,3 +10,4 @@ export * from "./sync/merge";
 export * from "./sync/checks";
 export * from "./share/validate";
 export * from "./share/shareFile";
+export * from "./share/backupFile";

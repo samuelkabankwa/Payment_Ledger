@@ -46,7 +46,7 @@ const META: Record<string, Kind> = {
 const FIELDS: Record<TableName, Record<string, Kind>> = {
   workers: {
     ...META,
-    name: "string",
+    name: "id", // never blank
     phone: "string?",
     occupation: "string",
     car_type: "string?",
@@ -62,7 +62,7 @@ const FIELDS: Record<TableName, Record<string, Kind>> = {
   aliases: {
     ...META,
     worker_id: "id",
-    alias_name: "string",
+    alias_name: "id",
   },
   entries: {
     ...META,

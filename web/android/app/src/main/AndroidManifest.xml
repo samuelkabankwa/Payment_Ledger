@@ -38,10 +38,12 @@
                 <data android:mimeType="application/vnd.paymentledger.share+zip" />
             </intent-filter>
 
-            <!-- "Share to Payment Ledger" from WhatsApp, Files, email... -->
+            <!-- "Share to Payment Ledger" from WhatsApp, Files, email...
+                 (JSON too, for backups and the old server's backup) -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />

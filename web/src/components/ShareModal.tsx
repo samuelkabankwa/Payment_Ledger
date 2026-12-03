@@ -84,7 +84,7 @@ export function ShareModal({ isOpen, onClose, onImported, incoming }: ShareModal
       const message =
         err instanceof ShareFileError
           ? err.message
-          : 'This file could not be opened. Make sure it is a Payment Ledger share file (.pledger).';
+          : 'This file could not be opened. Make sure it is a Payment Ledger share file (.pledger) or backup (.json).';
       setStep({ kind: 'error', message });
     }
   };
@@ -140,9 +140,9 @@ export function ShareModal({ isOpen, onClose, onImported, incoming }: ShareModal
               >
                 <FileUp className="w-6 h-6 shrink-0 text-cyan-400" />
                 <span>
-                  <span className="block font-semibold text-white">Open a share file</span>
+                  <span className="block font-semibold text-white">Open a share file or backup</span>
                   <span className="block text-slate-400 mt-0.5">
-                    Brings in records from another device. You will see what changes before anything is saved.
+                    Brings in records from another device, a backup, or the old Payment Ledger. You will see what changes before anything is saved.
                   </span>
                 </span>
               </button>
@@ -150,7 +150,7 @@ export function ShareModal({ isOpen, onClose, onImported, incoming }: ShareModal
                 ref={fileInput}
                 type="file"
                 // Phones do not know .pledger, so any file can be picked there; it is checked when opened.
-                accept={isNativeApp ? undefined : '.pledger'}
+                accept={isNativeApp ? undefined : '.pledger,.json'}
                 className="hidden"
                 onChange={(e) => handleFileChosen(e.target.files?.[0])}
               />

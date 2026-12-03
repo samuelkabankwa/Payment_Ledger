@@ -10,6 +10,7 @@
 
 import type ExcelJSType from 'exceljs';
 import {
+  BACKUP_FORMAT,
   SCHEMA_VERSION,
   attachPaymentNumbersAndRunningBalance,
   computeWeeklyPaceAndConsistency,
@@ -438,7 +439,7 @@ export async function downloadWorkerStatement(workerId: string) {
 export async function buildBackup() {
   const device = await getDevice();
   return {
-    format: 'payment-ledger-backup',
+    format: BACKUP_FORMAT,
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
     device: { device_id: device.device_id, device_name: device.device_name },
