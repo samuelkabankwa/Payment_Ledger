@@ -111,9 +111,14 @@ async function workerWithMetrics(worker: WorkerRecord) {
   return out({ ...worker, ...(await workerBalance(worker)), aliases });
 }
 
-/** The server refused a second entry with the same transaction ID. */
+/**
+ * Refuses a second entry with the same transaction ID. Letter case does not
+ * matter ("ab12" is "AB12"), as in the check run after merging share files.
+ */
 async function assertRefFree(ref: string, ignoreId?: string) {
-  const clash = live(await db.entries.where('transaction_ref').equals(ref).toArray()).find((e) => e.id !== ignoreId);
+  const clash = live(await db.entries.where('transaction_ref').equalsIgnoreCase(ref).toArray()).find(
+    (e) => e.id !== ignoreId
+  );
   if (!clash) return;
   const owner = await db.workers.get(clash.worker_id);
   const name = owner?.name ?? 'another worker';
