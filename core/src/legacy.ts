@@ -15,6 +15,7 @@ import type {
   SyncMeta,
   WorkerRecord,
 } from "./records";
+import { WORKER_V2_DEFAULTS } from "./records";
 import type { LedgerEntrySource, LedgerEntryType, WorkerStatus } from "./types";
 
 export class LegacyBackupError extends Error {
@@ -99,6 +100,7 @@ export function fromLegacyBackup(json: unknown, importedAt = new Date()): Ledger
     status: (["ACTIVE", "CLEARED", "INACTIVE"].includes(w.status) ? w.status : "ACTIVE") as WorkerStatus,
     details: w.details && typeof w.details === "object" ? w.details : null,
     notes: str(w.notes),
+    ...WORKER_V2_DEFAULTS,
   }));
 
   const aliases: AliasRecord[] = (j.data.aliases ?? []).map((a: any) => ({
@@ -119,6 +121,7 @@ export function fromLegacyBackup(json: unknown, importedAt = new Date()): Ledger
     source: (e.source === "SMS_PARSED" ? "SMS_PARSED" : "MANUAL") as LedgerEntrySource,
     provider: str(e.provider),
     note: str(e.note),
+    pay_period: null,
   }));
 
   const groupOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));

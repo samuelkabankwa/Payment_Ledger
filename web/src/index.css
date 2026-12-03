@@ -1,9 +1,9 @@
+/* Tailwind is still used by the SMS pattern trainer (the last screen from the
+   old design). Everything else is styled by ui/design.css and ui/layout.css. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
   margin: 0;
-  min-height: 100vh;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }

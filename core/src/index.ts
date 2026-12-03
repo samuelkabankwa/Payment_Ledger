@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./records";
 export * from "./calculations";
 export * from "./analytics";
+export * from "./summaries";
 export * from "./legacy";
 export * from "./sms/parse";
 export * from "./sms/match";

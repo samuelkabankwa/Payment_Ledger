@@ -33,8 +33,14 @@ function index(data: LedgerData) {
 const byCreatedDesc = (a: { created_at: string }, b: { created_at: string }) =>
   a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0;
 
+/** True for workers who pay back a debt (every worker from before schemes existed). */
+export const isWorkAndPay = (w: Pick<WorkerRecord, "scheme">) => (w.scheme ?? "WORK_AND_PAY") === "WORK_AND_PAY";
+
 export function workerMetrics(worker: WorkerRecord, entries: EntryRecord[], now = new Date()): WorkerMetrics {
-  return computeWeeklyPaceAndConsistency(worker, entries, now);
+  const m = computeWeeklyPaceAndConsistency(worker, entries, now);
+  if (isWorkAndPay(worker)) return m;
+  // Salary workers owe nothing, so pace and lateness do not apply.
+  return { ...m, consistency_pct: null, pace_pct: null, is_behind_schedule: false, projected_end_date: null as any };
 }
 
 export interface WorkerFilters {
@@ -98,7 +104,7 @@ export function leaderboard(
   const occupation = options.occupation?.toLowerCase();
 
   const ranked = ix.workers
-    .filter((w) => w.status === status)
+    .filter((w) => w.status === status && isWorkAndPay(w))
     .filter((w) => !occupation || w.occupation.toLowerCase() === occupation)
     .map((w) => ({
       id: w.id,
@@ -169,7 +175,7 @@ export function workerAnalytics(data: LedgerData, workerId: string, now = new Da
 export function occupationAnalytics(data: LedgerData, occupation: string, now = new Date()) {
   const ix = index(data);
   const thisMonth = now.toISOString().slice(0, 7);
-  const workers = ix.workers.filter((w) => w.occupation.toLowerCase() === occupation.toLowerCase());
+  const workers = ix.workers.filter((w) => isWorkAndPay(w) && w.occupation.toLowerCase() === occupation.toLowerCase());
 
   let totalInitialDebt = 0, totalDebtAdded = 0, totalPaid = 0, collectedThisMonth = 0;
   let active = 0, behind = 0, remainingWeeks = 0, activeWithDebt = 0;
@@ -235,9 +241,20 @@ export function overview(data: LedgerData, now = new Date()) {
   const nearClearing: any[] = [];
   const overdue: any[] = [];
   const cashflow = new Map<string, { collections: number; debt_added: number }>();
+  let salaryWorkers = 0, salariesThisMonth = 0, salaryCountThisMonth = 0;
 
   for (const w of ix.workers) {
     const entries = ix.entriesOf(w.id);
+    if (!isWorkAndPay(w)) {
+      if (w.status === "ACTIVE") salaryWorkers += 1;
+      for (const e of entries) {
+        if (e.type === "SALARY_PAID" && month(e.entry_date) === thisMonth) {
+          salariesThisMonth += Number(e.amount);
+          salaryCountThisMonth += 1;
+        }
+      }
+      continue;
+    }
     const m = workerMetrics(w, entries, now);
     totalInitialDebt += m.initial_debt;
     totalDebtAdded += m.total_debt_added;
@@ -305,6 +322,9 @@ export function overview(data: LedgerData, now = new Date()) {
       cleared_workers: cleared,
       inactive_workers: inactive,
       behind_schedule_count: behind,
+      salary_workers: salaryWorkers,
+      salaries_paid_this_month: round2(salariesThisMonth),
+      salary_payments_this_month: salaryCountThisMonth,
     },
     workers_near_clearing: nearClearing,
     workers_overdue: overdue,

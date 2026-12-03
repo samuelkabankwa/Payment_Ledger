@@ -47,7 +47,7 @@ describe("share file", () => {
     assert.equal(file.manifest.from.device_name, "Ama's phone");
     assert.equal(file.manifest.created_at, at(10).toISOString());
     assert.equal(file.manifest.format_version, SHARE_FORMAT_VERSION);
-    assert.deepEqual(file.manifest.counts, { workers: 1, payments: 1, debts: 1, aliases: 1, sms_patterns: 0, deleted: 1 });
+    assert.deepEqual(file.manifest.counts, { workers: 1, payments: 1, debts: 1, salaries: 0, aliases: 1, sms_patterns: 0, deleted: 1 });
   });
 
   test("an empty ledger can be shared", async () => {

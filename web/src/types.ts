@@ -1,5 +1,6 @@
 export type WorkerStatus = 'ACTIVE' | 'CLEARED' | 'INACTIVE';
-export type LedgerEntryType = 'DEBT_ADDED' | 'PAYMENT';
+export type LedgerEntryType = 'DEBT_ADDED' | 'PAYMENT' | 'SALARY_PAID';
+export type WorkerScheme = 'WORK_AND_PAY' | 'SALARY';
 export type LedgerEntrySource = 'SMS_PARSED' | 'MANUAL';
 
 export interface WorkerAlias {
@@ -23,6 +24,15 @@ export interface Worker {
   status: WorkerStatus;
   details: Record<string, any> | null;
   notes: string | null;
+  scheme: WorkerScheme;
+  item_price: number | null;
+  interest_rate: number | null;
+  salary_amount: number | null;
+  salary_frequency: 'MONTHLY' | 'WEEKLY' | null;
+  payday: number | null;
+  licence_number: string | null;
+  guarantor_name: string | null;
+  guarantor_phone: string | null;
   created_at: string;
   updated_at: string;
   aliases?: WorkerAlias[];
@@ -60,6 +70,7 @@ export interface LedgerEntry {
   source: LedgerEntrySource;
   provider: string | null;
   note: string | null;
+  pay_period?: string | null;
   running_balance?: number;
   created_at: string;
 }

@@ -9,6 +9,7 @@ import {
   calculateSuggestedEndDate,
   createRecord,
   deleteRecord,
+  restoreRecord,
   generateRegexPattern,
   leaderboard,
   listWorkers,
@@ -16,6 +17,10 @@ import {
   matchSender,
   occupationAnalytics,
   overview,
+  periodStatement,
+  salaryPeriodFor,
+  salarySummary,
+  weeklySummary,
   parseSms as readSms,
   testPattern,
   updateRecord,
@@ -27,11 +32,11 @@ import {
   type EntryRecord,
   type SmsPatternRecord,
   type WorkerRecord,
+  type WorkerScheme,
   type WorkerStatus,
 } from '@ledger/core';
 import { db } from './db';
 import { getDevice } from './device';
-import { downloadBackup, downloadLedgerReport, downloadWorkerStatement } from './exports';
 
 /** Same shape as the server's errors, so the screens handle them unchanged. */
 export class ApiError extends Error {
@@ -89,6 +94,70 @@ function toAmount(v: unknown, field: string, rule: 'positive' | 'zero-or-more'):
 }
 
 const STATUSES: WorkerStatus[] = ['ACTIVE', 'CLEARED', 'INACTIVE'];
+
+const isCash = (mode: string | null | undefined) => (mode ?? '').trim().toLowerCase() === 'cash';
+
+const optAmount = (v: unknown, field: string): number | null =>
+  v === undefined || v === null || v === '' ? null : toAmount(v, field, 'zero-or-more');
+
+/** Scheme details sent by the add and edit worker screens. */
+export interface SchemeInput {
+  scheme?: WorkerScheme;
+  item_price?: number | null;
+  interest_rate?: number | null;
+  salary_amount?: number | null;
+  salary_frequency?: 'MONTHLY' | 'WEEKLY' | null;
+  payday?: number | null;
+  licence_number?: string | null;
+  guarantor_name?: string | null;
+  guarantor_phone?: string | null;
+}
+
+/** Checks scheme fields; for work and pay with a price, works out the debt (price plus interest). */
+function schemeFields(data: SchemeInput & { initial_debt?: number; expected_weekly_payment?: number }, current?: WorkerRecord) {
+  const scheme: WorkerScheme = data.scheme ?? current?.scheme ?? 'WORK_AND_PAY';
+  if (scheme !== 'WORK_AND_PAY' && scheme !== 'SALARY') throw invalid('scheme', 'Unknown scheme');
+  const f: Partial<WorkerRecord> = { scheme };
+  for (const k of ['licence_number', 'guarantor_name', 'guarantor_phone'] as const) {
+    if (data[k] !== undefined) f[k] = trimOrNull(data[k]);
+  }
+  if (scheme === 'SALARY') {
+    const amount = data.salary_amount ?? current?.salary_amount;
+    f.salary_amount = toAmount(amount, 'salary_amount', 'positive');
+    const freq = data.salary_frequency ?? current?.salary_frequency ?? 'MONTHLY';
+    if (freq !== 'MONTHLY' && freq !== 'WEEKLY') throw invalid('salary_frequency', 'Choose monthly or weekly');
+    f.salary_frequency = freq;
+    const payday = data.payday === undefined ? current?.payday ?? null : data.payday;
+    if (payday !== null) {
+      const max = freq === 'WEEKLY' ? 7 : 31;
+      if (!Number.isInteger(Number(payday)) || Number(payday) < 1 || Number(payday) > max) {
+        throw invalid('payday', freq === 'WEEKLY' ? 'Choose a day of the week' : 'Choose a day from 1 to 31');
+      }
+    }
+    f.payday = payday === null ? null : Number(payday);
+    f.item_price = null;
+    f.interest_rate = null;
+    f.initial_debt = 0;
+    f.expected_weekly_payment = 0;
+    return f;
+  }
+  f.salary_amount = null;
+  f.salary_frequency = null;
+  f.payday = null;
+  if (data.item_price !== undefined) f.item_price = optAmount(data.item_price, 'item_price');
+  if (data.interest_rate !== undefined) f.interest_rate = optAmount(data.interest_rate, 'interest_rate');
+  const price = f.item_price !== undefined ? f.item_price : current?.item_price ?? null;
+  const rate = f.interest_rate !== undefined ? f.interest_rate : current?.interest_rate ?? null;
+  if (price !== null && (data.item_price !== undefined || data.interest_rate !== undefined)) {
+    f.initial_debt = Math.round(price * (1 + (rate ?? 0) / 100) * 100) / 100;
+  } else if (data.initial_debt !== undefined) {
+    f.initial_debt = toAmount(data.initial_debt, 'initial_debt', 'zero-or-more');
+  }
+  if (data.expected_weekly_payment !== undefined || !current) {
+    f.expected_weekly_payment = toAmount(data.expected_weekly_payment, 'expected_weekly_payment', 'positive');
+  }
+  return f;
+}
 
 function entryView(e: EntryRecord & Record<string, any>) {
   const mode = e.payment_mode;
@@ -171,18 +240,22 @@ export const api = {
     status?: WorkerStatus;
     notes?: string;
     details?: Record<string, any>;
-  }) {
+  } & SchemeInput) {
     await requireRecorder();
     const name = trimOrNull(data.name);
     if (!name) throw invalid('name', 'Name is required');
-    const initial_debt = toAmount(data.initial_debt, 'initial_debt', 'zero-or-more');
-    const expected_weekly_payment = toAmount(data.expected_weekly_payment, 'expected_weekly_payment', 'positive');
+    const scheme = schemeFields(data);
+    const initial_debt = scheme.initial_debt ?? toAmount(data.initial_debt, 'initial_debt', 'zero-or-more');
+    const expected_weekly_payment = scheme.expected_weekly_payment!;
     const start_date = toDay(data.start_date, 'start_date');
-    const expected_end_date = data.expected_end_date
-      ? toDay(data.expected_end_date, 'expected_end_date')
-      : calculateSuggestedEndDate(new Date(`${start_date}T00:00:00Z`), initial_debt, expected_weekly_payment)
-          .toISOString()
-          .slice(0, 10);
+    const expected_end_date =
+      scheme.scheme === 'SALARY'
+        ? start_date
+        : data.expected_end_date
+          ? toDay(data.expected_end_date, 'expected_end_date')
+          : calculateSuggestedEndDate(new Date(`${start_date}T00:00:00Z`), initial_debt, expected_weekly_payment)
+              .toISOString()
+              .slice(0, 10);
 
     const device = await getDevice();
     const worker = createRecord<WorkerRecord>(
@@ -199,6 +272,15 @@ export const api = {
         status: STATUSES.includes(data.status as WorkerStatus) ? (data.status as WorkerStatus) : 'ACTIVE',
         details: data.details ?? null,
         notes: trimOrNull(data.notes),
+        scheme: scheme.scheme!,
+        item_price: scheme.item_price ?? null,
+        interest_rate: scheme.interest_rate ?? null,
+        salary_amount: scheme.salary_amount ?? null,
+        salary_frequency: scheme.salary_frequency ?? null,
+        payday: scheme.payday ?? null,
+        licence_number: scheme.licence_number ?? null,
+        guarantor_name: scheme.guarantor_name ?? null,
+        guarantor_phone: scheme.guarantor_phone ?? null,
       },
       device
     );
@@ -221,10 +303,13 @@ export const api = {
       status?: WorkerStatus;
       notes?: string;
       details?: Record<string, any>;
-    }
+    } & SchemeInput
   ) {
     await requireRecorder();
     const changes: Partial<WorkerRecord> = {};
+    const touchesScheme = (
+      ['scheme', 'item_price', 'interest_rate', 'salary_amount', 'salary_frequency', 'payday', 'licence_number', 'guarantor_name', 'guarantor_phone'] as const
+    ).some((k) => data[k] !== undefined);
     if (data.name !== undefined) {
       const name = trimOrNull(data.name);
       if (!name) throw invalid('name', 'Name is required');
@@ -249,11 +334,77 @@ export const api = {
 
     const device = await getDevice();
     const updated = await db.transaction('rw', db.workers, async () => {
-      const next = updateRecord(await liveWorker(id), changes, device);
+      const current = await liveWorker(id);
+      if (touchesScheme) {
+        const s = schemeFields(
+          { ...data, initial_debt: changes.initial_debt, expected_weekly_payment: changes.expected_weekly_payment },
+          current
+        );
+        Object.assign(changes, s);
+        if (s.scheme === 'SALARY') changes.expected_end_date = changes.start_date ?? current.start_date;
+      }
+      // A new debt, weekly amount, start or scheme moves the planned end date, unless one was given.
+      const scheme = changes.scheme ?? current.scheme;
+      const plan = ['initial_debt', 'expected_weekly_payment', 'start_date', 'scheme'] as const;
+      if (scheme === 'WORK_AND_PAY' && !data.expected_end_date && plan.some((k) => changes[k] !== undefined && changes[k] !== current[k])) {
+        const start = changes.start_date ?? current.start_date;
+        changes.expected_end_date = calculateSuggestedEndDate(
+          new Date(`${start}T00:00:00Z`),
+          changes.initial_debt ?? current.initial_debt,
+          changes.expected_weekly_payment ?? current.expected_weekly_payment
+        )
+          .toISOString()
+          .slice(0, 10);
+      }
+      const next = updateRecord(current, changes, device);
       await db.workers.put(next);
       return next;
     });
     return workerWithMetrics(updated);
+  },
+
+  /**
+   * Deletes a worker with all their entries and names. Deletions are kept as
+   * markers so they reach other devices through the next share file.
+   */
+  async deleteWorker(id: string) {
+    await requireRecorder();
+    const device = await getDevice();
+    // One time for all of them, so restoreWorker knows what went together.
+    const now = new Date();
+    await db.transaction('rw', db.workers, db.entries, db.aliases, async () => {
+      const worker = await liveWorker(id);
+      for (const e of live(await db.entries.where('worker_id').equals(id).toArray())) {
+        await db.entries.put(deleteRecord(e, device, now));
+      }
+      for (const a of live(await db.aliases.where('worker_id').equals(id).toArray())) {
+        await db.aliases.put(deleteRecord(a, device, now));
+      }
+      await db.workers.put(deleteRecord(worker, device, now));
+    });
+    return { success: true, deleted_id: id };
+  },
+
+  /** Undoes deleteWorker: brings back the worker and the entries and names removed with them. */
+  async restoreWorker(id: string) {
+    await requireRecorder();
+    const device = await getDevice();
+    await db.transaction('rw', db.workers, db.entries, db.aliases, async () => {
+      const worker = await db.workers.get(id);
+      if (!worker || worker.deleted_at === null) throw notFound('Deleted worker');
+      const when = worker.deleted_at;
+      for (const e of await db.entries.where('worker_id').equals(id).toArray()) {
+        if (e.deleted_at === when) {
+          if (e.transaction_ref) await assertRefFree(e.transaction_ref, e.id);
+          await db.entries.put(restoreRecord(e, device));
+        }
+      }
+      for (const a of await db.aliases.where('worker_id').equals(id).toArray()) {
+        if (a.deleted_at === when) await db.aliases.put(restoreRecord(a, device));
+      }
+      await db.workers.put(restoreRecord(worker, device));
+    });
+    return api.getWorker(id);
   },
 
   async markWorkerCleared(id: string) {
@@ -278,9 +429,10 @@ export const api = {
   async createLedgerEntry(
     workerId: string,
     data: {
-      type?: 'DEBT_ADDED' | 'PAYMENT';
+      type?: 'DEBT_ADDED' | 'PAYMENT' | 'SALARY_PAID';
       amount: number;
       entry_date: string;
+      pay_period?: string | null;
       payment_mode_id?: string | null;
       payment_mode?: string | null;
       transaction_ref?: string | null;
@@ -295,20 +447,32 @@ export const api = {
     await requireRecorder();
     const amount = toAmount(data.amount, 'amount', 'positive');
     const entry_date = toDay(data.entry_date, 'entry_date');
-    const payment_mode = resolveMode(data);
-    if (!payment_mode) throw invalid('payment_mode', 'Mode of payment is required (Momo, Cash, or Bank Transfer)');
+    const type = data.type === 'DEBT_ADDED' || data.type === 'SALARY_PAID' ? data.type : 'PAYMENT';
+    const isDebt = type === 'DEBT_ADDED';
+    // Money that moved (payments, salary) needs how it was paid, and a
+    // transaction ID unless it was cash. A debt added is just a note.
+    const payment_mode = isDebt ? resolveMode(data) ?? null : resolveMode(data);
+    if (!isDebt && !payment_mode) throw invalid('payment_mode', 'Choose how it was paid: MoMo, Bank or Cash');
     const transaction_ref = trimOrNull(data.transaction_ref);
-    if (!transaction_ref) throw invalid('transaction_ref', 'Transaction reference is required');
+    if (!isDebt && !transaction_ref && !isCash(payment_mode)) {
+      throw invalid('transaction_ref', 'Transaction ID is required for MoMo and bank payments');
+    }
     const sender_name = trimOrNull(data.sender_name);
-    if (!sender_name) throw invalid('sender_name', 'Sender name is required');
+    if (type === 'PAYMENT' && data.source === 'SMS_PARSED' && !sender_name) throw invalid('sender_name', 'Sender name is required');
 
     const device = await getDevice();
     const result = await db.transaction('rw', db.workers, db.entries, db.aliases, async () => {
       const worker = await liveWorker(workerId);
-      await assertRefFree(transaction_ref);
+      if (type === 'SALARY_PAID' && worker.scheme !== 'SALARY') {
+        throw invalid('type', `${worker.name} is on work and pay, not salary`);
+      }
+      if (type !== 'SALARY_PAID' && worker.scheme === 'SALARY') {
+        throw invalid('type', `${worker.name} is on salary and does not owe anything`);
+      }
+      if (transaction_ref) await assertRefFree(transaction_ref);
 
       let alias_created = false;
-      if ((data.remember_alias || data.save_alias_if_new) && sender_name.toLowerCase() !== worker.name.toLowerCase()) {
+      if (sender_name && (data.remember_alias || data.save_alias_if_new) && sender_name.toLowerCase() !== worker.name.toLowerCase()) {
         const existing = live(await db.aliases.where('worker_id').equals(workerId).toArray()).find(
           (a) => a.alias_name.toLowerCase() === sender_name.toLowerCase()
         );
@@ -321,15 +485,21 @@ export const api = {
       const entry = createRecord<EntryRecord>(
         {
           worker_id: workerId,
-          type: data.type === 'DEBT_ADDED' ? 'DEBT_ADDED' : 'PAYMENT',
+          type,
           amount,
           entry_date,
-          payment_mode,
+          payment_mode: payment_mode ?? null,
           transaction_ref,
           sender_name,
           source: data.source === 'SMS_PARSED' ? 'SMS_PARSED' : 'MANUAL',
           provider: trimOrNull(data.provider),
           note: trimOrNull(data.note),
+          pay_period:
+            type === 'SALARY_PAID'
+              ? data.pay_period === undefined
+                ? salaryPeriodFor(worker, entry_date)
+                : trimOrNull(data.pay_period)
+              : null,
         },
         device
       );
@@ -359,7 +529,8 @@ export const api = {
     data: {
       amount?: number;
       entry_date?: string;
-      type?: 'DEBT_ADDED' | 'PAYMENT';
+      type?: 'DEBT_ADDED' | 'PAYMENT' | 'SALARY_PAID';
+      pay_period?: string | null;
       payment_mode_id?: string | null;
       payment_mode?: string | null;
       transaction_ref?: string | null;
@@ -371,7 +542,8 @@ export const api = {
   ) {
     await requireRecorder();
     const changes: Partial<EntryRecord> = {};
-    if (data.type !== undefined) changes.type = data.type === 'DEBT_ADDED' ? 'DEBT_ADDED' : 'PAYMENT';
+    if (data.type !== undefined) changes.type = data.type === 'DEBT_ADDED' || data.type === 'SALARY_PAID' ? data.type : 'PAYMENT';
+    if (data.pay_period !== undefined) changes.pay_period = trimOrNull(data.pay_period);
     if (data.amount !== undefined) changes.amount = toAmount(data.amount, 'amount', 'positive');
     if (data.entry_date) changes.entry_date = toDay(data.entry_date, 'entry_date');
     if (data.transaction_ref !== undefined && data.transaction_ref !== null) {
@@ -419,6 +591,30 @@ export const api = {
       return worker;
     });
     return out({ success: true, deleted_id: entryId, worker_balance: await workerBalance(worker) });
+  },
+
+  /** The saved entry with this transaction ID (any letter case), if there is one. */
+  async findTransaction(ref: string) {
+    const r = trimOrNull(ref);
+    if (!r) return null;
+    const hit = live(await db.entries.where('transaction_ref').equalsIgnoreCase(r).toArray())[0];
+    if (!hit) return null;
+    const w = await db.workers.get(hit.worker_id);
+    return { id: hit.id, worker_id: hit.worker_id, worker_name: w?.name ?? 'another worker', entry_date: hit.entry_date, amount: hit.amount, type: hit.type };
+  },
+
+  /** Undoes deleteLedgerEntry (and undoes a save, through deleteLedgerEntry). */
+  async restoreLedgerEntry(workerId: string, entryId: string) {
+    await requireRecorder();
+    const device = await getDevice();
+    await db.transaction('rw', db.workers, db.entries, async () => {
+      await liveWorker(workerId);
+      const current = await db.entries.get(entryId);
+      if (!current || current.deleted_at === null || current.worker_id !== workerId) throw notFound('Removed entry');
+      if (current.transaction_ref) await assertRefFree(current.transaction_ref, current.id);
+      await db.entries.put(restoreRecord(current, device));
+    });
+    return { success: true };
   },
 
   // Aliases
@@ -616,6 +812,21 @@ export const api = {
     return out(overview(await db.snapshot()));
   },
 
+  async getSalarySummary() {
+    return out(salarySummary(await db.snapshot()));
+  },
+
+  /** Collections in the week holding this date (YYYY-MM-DD), and the weeks before it. */
+  async getWeeklySummary(day: string, history = 8) {
+    return out(weeklySummary(await db.snapshot(), day, history));
+  },
+
+  async getPeriodStatement(workerId: string, from: string, to: string) {
+    const s = periodStatement(await db.snapshot(), workerId, toDay(from, 'from'), toDay(to, 'to'));
+    if (!s) throw notFound('Worker');
+    return out(s);
+  },
+
   async getWorkerAnalytics(workerId: string) {
     const a = workerAnalytics(await db.snapshot(), workerId);
     if (!a) throw notFound('Worker');
@@ -625,11 +836,6 @@ export const api = {
   async getOccupationAnalytics(occupation: string) {
     return out(occupationAnalytics(await db.snapshot(), occupation));
   },
-
-  // Files made on this device (these replace the old server download links)
-  downloadLedgerReport: () => downloadLedgerReport(),
-  downloadWorkerStatement: (workerId: string) => downloadWorkerStatement(workerId),
-  downloadBackup: () => downloadBackup(),
 };
 
 export type Api = typeof api;

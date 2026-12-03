@@ -1,7 +1,7 @@
 // Shared helpers for the sync tests. Names and numbers are made up.
 
 import { createRecord } from "./meta";
-import { emptyLedger, type EntryRecord, type LedgerData, type WorkerRecord, type AliasRecord } from "../records";
+import { emptyLedger, WORKER_V2_DEFAULTS, type EntryRecord, type LedgerData, type WorkerRecord, type AliasRecord } from "../records";
 
 export const A = { device_id: "dev-a" };
 export const B = { device_id: "dev-b" };
@@ -24,6 +24,7 @@ export function worker(name: string, device = A, now = at(0), id?: string, phone
       status: "ACTIVE",
       details: null,
       notes: null,
+      ...WORKER_V2_DEFAULTS,
     },
     device,
     now,
@@ -51,6 +52,7 @@ export function payment(
       source: "MANUAL",
       provider: null,
       note: null,
+      pay_period: null,
     },
     device,
     now,

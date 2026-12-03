@@ -66,7 +66,7 @@ describe("readBackupFile: old server backup", () => {
     assert.equal(file.manifest.from.device_id, LEGACY_DEVICE_ID);
     assert.equal(file.manifest.from.device_name, LEGACY_SOURCE_NAME);
     assert.equal(file.manifest.created_at, "2026-12-03T06:04:00.000Z");
-    assert.deepEqual(file.manifest.counts, { workers: 1, payments: 1, debts: 0, aliases: 0, sms_patterns: 0, deleted: 0 });
+    assert.deepEqual(file.manifest.counts, { workers: 1, payments: 1, debts: 0, salaries: 0, aliases: 0, sms_patterns: 0, deleted: 0 });
     assert.equal(file.data.entries[0].payment_mode, "Momo");
   });
 

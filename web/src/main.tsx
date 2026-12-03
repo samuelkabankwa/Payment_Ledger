@@ -1,7 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
+import AppShell from './ui/AppShell';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
 import './index.css';
+import './ui/design.css';
+import './ui/layout.css';
+import { applyTheme } from './ui/prefs';
 import { getDevice, requestPersistentStorage } from './data/device';
 import { DeviceProvider } from './state/DeviceContext';
 
@@ -9,11 +14,12 @@ import { DeviceProvider } from './state/DeviceContext';
 // this device has its identity before anything is saved.
 void requestPersistentStorage();
 void getDevice();
+applyTheme();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <DeviceProvider>
-      <App />
+      <AppShell />
     </DeviceProvider>
   </React.StrictMode>
 );

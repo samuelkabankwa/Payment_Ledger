@@ -13,7 +13,7 @@ import type {
   SmsPatternRecord,
   WorkerRecord,
 } from '@ledger/core';
-import { TABLES } from '@ledger/core';
+import { TABLES, WORKER_V2_DEFAULTS } from '@ledger/core';
 
 /** Per-device settings and bookkeeping (never shared). */
 export interface MetaRow {
@@ -37,6 +37,17 @@ export class LedgerDb extends Dexie {
       sms_patterns: 'id, created_at',
       meta: 'key',
     });
+    // Version 2 records: every existing worker pays back a debt; add the new fields.
+    this.version(2)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx.table('workers').toCollection().modify((w: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(WORKER_V2_DEFAULTS)) if (!(k in w)) w[k] = v;
+        });
+        await tx.table('entries').toCollection().modify((e: Record<string, unknown>) => {
+          if (!('pay_period' in e)) e.pay_period = null;
+        });
+      });
   }
 
   /** Everything that is shared, read in one consistent snapshot. */

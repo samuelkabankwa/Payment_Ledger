@@ -11,10 +11,14 @@
 //
 // Money is a plain number in cedis. Calendar dates are "YYYY-MM-DD".
 
-import type { LedgerEntrySource, LedgerEntryType, WorkerStatus } from "./types";
+import type { LedgerEntrySource, LedgerEntryType, SalaryFrequency, WorkerScheme, WorkerStatus } from "./types";
 
-/** Version of these record shapes. Raised when a shape changes. */
-export const SCHEMA_VERSION = 1;
+/**
+ * Version of these record shapes. Raised when a shape changes.
+ * 2: worker scheme (work and pay or salary), salary and vehicle details,
+ *    and SALARY_PAID entries. Older copies of the app refuse version 2 files.
+ */
+export const SCHEMA_VERSION = 2;
 
 export interface SyncMeta {
   id: string;
@@ -41,6 +45,20 @@ export interface WorkerFields {
   status: WorkerStatus;
   details: Record<string, unknown> | null;
   notes: string | null;
+  /** Records from version 1 files are read as WORK_AND_PAY. */
+  scheme: WorkerScheme;
+  /** Work and pay: price of the car or amount lent, before interest. */
+  item_price: number | null;
+  /** Work and pay: interest in percent of item_price. initial_debt = price + interest. */
+  interest_rate: number | null;
+  /** Salary: amount per period. */
+  salary_amount: number | null;
+  salary_frequency: SalaryFrequency | null;
+  /** Salary: day of the month (1-31) for monthly pay, or day of the week (1 = Monday) for weekly pay. */
+  payday: number | null;
+  licence_number: string | null;
+  guarantor_name: string | null;
+  guarantor_phone: string | null;
 }
 
 export interface AliasFields {
@@ -61,6 +79,8 @@ export interface EntryFields {
   source: LedgerEntrySource;
   provider: string | null;
   note: string | null;
+  /** SALARY_PAID: the month it pays for ("2026-12"), or null for a bonus or other pay. */
+  pay_period: string | null;
 }
 
 export interface SmsPatternFields {
@@ -77,6 +97,19 @@ export interface SmsPatternFields {
   date_missing: boolean;
   is_active: boolean;
 }
+
+/** Version 2 worker fields as they are for a version 1 worker (work and pay, nothing extra known). */
+export const WORKER_V2_DEFAULTS = {
+  scheme: "WORK_AND_PAY",
+  item_price: null,
+  interest_rate: null,
+  salary_amount: null,
+  salary_frequency: null,
+  payday: null,
+  licence_number: null,
+  guarantor_name: null,
+  guarantor_phone: null,
+} as const satisfies Partial<WorkerFields>;
 
 export type WorkerRecord = WorkerFields & SyncMeta;
 export type AliasRecord = AliasFields & SyncMeta;

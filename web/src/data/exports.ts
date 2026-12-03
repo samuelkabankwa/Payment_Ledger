@@ -15,6 +15,8 @@ import {
   attachPaymentNumbersAndRunningBalance,
   computeWeeklyPaceAndConsistency,
   live,
+  periodStatement,
+  salarySummary,
   type EntryRecord,
   type LedgerData,
   type WorkerRecord,
@@ -41,6 +43,7 @@ const LINE = 'FFE2E8F0';
 const GREEN = 'FF16A34A';
 const RED = 'FFDC2626';
 const BLUE = 'FF2563EB';
+const TEAL = 'FF0F766E';
 const NOTICE_FILL = 'FFFEF3C7';
 const NOTICE_TEXT = 'FF92400E';
 
@@ -48,7 +51,14 @@ const READ_ONLY_NOTICE =
   'READ ONLY: changes made in this spreadsheet are not brought back into the app. ' +
   'To send records to another phone, use Share in the Payment Ledger app.';
 
-const TYPE_LABEL: Record<string, string> = { PAYMENT: 'Payment', DEBT_ADDED: 'Debt added' };
+const TYPE_LABEL: Record<string, string> = { PAYMENT: 'Payment', DEBT_ADDED: 'Debt added', SALARY_PAID: 'Salary paid' };
+const TYPE_COLOR: Record<string, string> = { PAYMENT: GREEN, DEBT_ADDED: RED, SALARY_PAID: TEAL };
+const isSalary = (w: WorkerRecord) => w.scheme === 'SALARY';
+const monthLabel = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const frequencyText = (w: WorkerRecord) =>
+  w.salary_frequency === 'WEEKLY'
+    ? `Weekly${w.payday ? `, on ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][w.payday - 1]}` : ''}`
+    : `Monthly${w.payday ? `, on day ${w.payday}` : ''}`;
 const STATUS_LABEL: Record<string, string> = { ACTIVE: 'Active', CLEARED: 'Cleared', INACTIVE: 'Inactive' };
 
 /** Loaded only when a report is made, to keep the app quick to open. */
@@ -229,6 +239,13 @@ function addAboutSheet(
     `${workers.length} (${count('ACTIVE')} active, ${count('CLEARED')} cleared, ${count('INACTIVE')} inactive)`
   );
   addPair(ws, 'Payments recorded', entries.filter((e) => e.type === 'PAYMENT').length);
+  const salaried = workers.filter(isSalary).length;
+  if (salaried) {
+    const year = String(now.getFullYear());
+    const paidThisYear = entries.filter((e) => e.type === 'SALARY_PAID' && e.entry_date.startsWith(year)).reduce((t, e) => t + e.amount, 0);
+    addPair(ws, 'Workers on salary', salaried);
+    addPair(ws, `Salaries paid in ${year}`, paidThisYear, MONEY).getCell(2).font = { bold: true, color: { argb: TEAL } };
+  }
   addPair(ws, 'Starting debt', initial, MONEY);
   addPair(ws, 'Debt added later', added, MONEY);
   addPair(ws, 'Total paid', paid, MONEY).getCell(2).font = { bold: true, color: { argb: GREEN } };
@@ -313,14 +330,14 @@ function addAllRecordsSheet(wb: Workbook, workers: WorkerRecord[], entriesOf: (i
       w.name,
       TYPE_LABEL[e.type] ?? e.type,
       e.amount,
-      e.running_balance,
+      e.type === 'SALARY_PAID' ? '-' : e.running_balance,
       e.payment_mode || '-',
       e.transaction_ref || '-',
       e.sender_name || '-',
-      e.note || '',
+      e.type === 'SALARY_PAID' ? [e.pay_period ? `For ${periodLabel(e.pay_period)}` : 'Bonus or other', e.note].filter(Boolean).join('. ') : e.note || '',
     ]);
     setFormats(row, { 1: DATE, 4: MONEY, 5: MONEY });
-    row.getCell(3).font = { bold: true, color: { argb: e.type === 'PAYMENT' ? GREEN : RED } };
+    row.getCell(3).font = { bold: true, color: { argb: TYPE_COLOR[e.type] ?? RED } };
     row.getCell(9).alignment = { wrapText: true };
     styleDataRow(row, i);
   });
@@ -329,34 +346,87 @@ function addAllRecordsSheet(wb: Workbook, workers: WorkerRecord[], entriesOf: (i
   return ws;
 }
 
-function addWorkerSheet(wb: Workbook, sheetName: string, w: WorkerRecord, entries: EntryRecord[], m: Metrics) {
+/** "December 2026", or "week of 30 Nov 2026" for weekly pay. */
+function periodLabel(p: string): string {
+  if (p.length === 7) return monthLabel(p);
+  return `week of ${new Date(`${p}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
+}
+
+export interface StatementPeriod {
+  from: string;
+  to: string;
+}
+
+/** A worker's details and history; with a period, only that period and its opening and closing amounts. */
+function addWorkerSheet(wb: Workbook, sheetName: string, w: WorkerRecord, entries: EntryRecord[], m: Metrics, data: LedgerData, period?: StatementPeriod) {
   const ws = wb.addWorksheet(sheetName);
-  const cols = ['#', 'Date', 'Type', 'Amount', 'Still owes', 'How paid', 'Transaction ID', 'Sent by', 'Note'];
-  ws.columns = [22, 16, 12, 14, 15, 12, 20, 24, 30].map((width) => ({ width }));
+  const salary = isSalary(w);
+  const cols = salary
+    ? ['Date', 'For', 'Amount', 'How paid', 'Transaction ID', 'Note']
+    : ['#', 'Date', 'Type', 'Amount', 'Still owes', 'How paid', 'Transaction ID', 'Sent by', 'Note'];
+  ws.columns = (salary ? [16, 22, 14, 12, 20, 30] : [22, 16, 12, 14, 15, 12, 20, 24, 30]).map((width) => ({ width }));
   addHeading(ws, `Statement: ${w.name}`, cols.length);
 
   ws.addRow([]);
+  addPair(ws, 'Scheme', salary ? 'Salary' : 'Work and pay');
   addPair(ws, 'Status', STATUS_LABEL[w.status] ?? w.status);
   addPair(ws, 'Phone', w.phone || '-');
-  addPair(ws, 'Work', w.occupation || '-');
-  addPair(ws, 'Car', [w.car_type, w.number_plate].filter(Boolean).join(', ') || '-');
+  addPair(ws, 'Job', w.occupation || '-');
+  if (w.car_type || w.number_plate) addPair(ws, 'Car', [w.car_type, w.number_plate].filter(Boolean).join(', '));
+  if (w.licence_number) addPair(ws, "Driver's licence", w.licence_number);
+  if (w.guarantor_name || w.guarantor_phone) addPair(ws, 'Guarantor', [w.guarantor_name, w.guarantor_phone].filter(Boolean).join(', '));
   addPair(ws, 'Started', excelDay(w.start_date), DATE);
-  addPair(ws, 'Expected to finish', excelDay(w.expected_end_date), DATE);
-  addPair(ws, 'Finish at current pace', excelDay(m.projected_end_date as string | Date), DATE);
-  addPair(ws, 'Weekly target', w.expected_weekly_payment, MONEY);
-  addPair(ws, 'Starting debt', m.initial_debt, MONEY);
-  if (m.total_debt_added) addPair(ws, 'Debt added later', m.total_debt_added, MONEY);
-  addPair(ws, 'Total paid', m.total_paid, MONEY).getCell(2).font = { bold: true, color: { argb: GREEN } };
-  addPair(ws, 'Still owed', m.outstanding_debt, MONEY).getCell(2).font = { bold: true, color: { argb: RED } };
-  addPair(ws, 'Pace', paceValue(m, m.pace_pct), m.too_early ? undefined : PERCENT);
-  addPair(ws, 'Consistency', paceValue(m, m.consistency_pct), m.too_early ? undefined : PERCENT);
+
+  const st = period ? periodStatement(data, w.id, period.from, period.to) : null;
+  if (period) addPair(ws, 'Period', `${excelText(period.from)} to ${excelText(period.to)}`);
+
+  if (salary) {
+    addPair(ws, 'Salary', w.salary_amount ?? 0, MONEY);
+    addPair(ws, 'How often', frequencyText(w));
+    const paid = (period ? st!.entries : entries).filter((e) => e.type === 'SALARY_PAID');
+    addPair(ws, period ? 'Salary paid in period' : 'Salary paid in total', paid.reduce((t, e) => t + e.amount, 0), MONEY).getCell(2).font = {
+      bold: true,
+      color: { argb: TEAL },
+    };
+  } else if (st) {
+    addPair(ws, 'Owed at the start', st.opening_balance, MONEY);
+    addPair(ws, `Payments (${st.payments.count})`, st.payments.total, MONEY).getCell(2).font = { bold: true, color: { argb: GREEN } };
+    addPair(ws, `Debts added (${st.debts.count})`, st.debts.total, MONEY).getCell(2).font = { bold: true, color: { argb: RED } };
+    addPair(ws, 'Owed at the end', st.closing_balance, MONEY).getCell(2).font = { bold: true, color: { argb: RED } };
+  } else {
+    if (w.item_price !== null) {
+      addPair(ws, w.occupation.toLowerCase() === 'driver' ? 'Car price' : 'Amount lent', w.item_price, MONEY);
+      addPair(ws, 'Interest', `${w.interest_rate ?? 0}%`);
+    }
+    addPair(ws, 'Expected to finish', excelDay(w.expected_end_date), DATE);
+    addPair(ws, 'Finish at current pace', excelDay(m.projected_end_date as string | Date), DATE);
+    addPair(ws, 'Weekly target', w.expected_weekly_payment, MONEY);
+    addPair(ws, 'Starting debt', m.initial_debt, MONEY);
+    if (m.total_debt_added) addPair(ws, 'Debt added later', m.total_debt_added, MONEY);
+    addPair(ws, 'Total paid', m.total_paid, MONEY).getCell(2).font = { bold: true, color: { argb: GREEN } };
+    addPair(ws, 'Still owed', m.outstanding_debt, MONEY).getCell(2).font = { bold: true, color: { argb: RED } };
+    addPair(ws, 'Pace', paceValue(m, m.pace_pct), m.too_early ? undefined : PERCENT);
+    addPair(ws, 'Consistency', paceValue(m, m.consistency_pct), m.too_early ? undefined : PERCENT);
+  }
   if (w.notes) addPair(ws, 'Notes', w.notes).getCell(2).alignment = { wrapText: true };
 
   ws.addRow([]);
-  const headerRow = ws.addRow(cols);
-  styleHeaderRow(headerRow);
+  styleHeaderRow(ws.addRow(cols));
 
-  const numbered = attachPaymentNumbersAndRunningBalance(w.initial_debt, entries);
+  const inPeriod = (e: { entry_date: string }) => !period || (e.entry_date >= period.from && e.entry_date <= period.to);
+  if (salary) {
+    const rows = entries.filter((e) => e.type === 'SALARY_PAID' && inPeriod(e)).sort((a, b) => a.entry_date.localeCompare(b.entry_date));
+    rows.forEach((e, i) => {
+      const row = ws.addRow([excelDay(e.entry_date), e.pay_period ? periodLabel(e.pay_period) : 'Bonus or other', e.amount, e.payment_mode || '-', e.transaction_ref || '-', e.note || '']);
+      setFormats(row, { 1: DATE, 3: MONEY });
+      row.getCell(6).alignment = { wrapText: true };
+      styleDataRow(row, i);
+    });
+    if (!rows.length) ws.addRow([period ? 'No salary paid in this period.' : 'No salary paid yet.']);
+    return ws;
+  }
+
+  const numbered = attachPaymentNumbersAndRunningBalance(w.initial_debt, entries.filter((e) => e.type !== 'SALARY_PAID')).filter(inPeriod);
   numbered.forEach((e, i) => {
     const row = ws.addRow([
       e.payment_number ? `Payment ${e.payment_number}` : '-',
@@ -370,11 +440,45 @@ function addWorkerSheet(wb: Workbook, sheetName: string, w: WorkerRecord, entrie
       e.note || '',
     ]);
     setFormats(row, { 2: DATE, 4: MONEY, 5: MONEY });
-    row.getCell(3).font = { bold: true, color: { argb: e.type === 'PAYMENT' ? GREEN : RED } };
+    row.getCell(3).font = { bold: true, color: { argb: TYPE_COLOR[e.type] ?? RED } };
     row.getCell(9).alignment = { wrapText: true };
     styleDataRow(row, i);
   });
-  if (!numbered.length) ws.addRow(['No payments recorded yet.']);
+  if (!numbered.length) ws.addRow([period ? 'Nothing recorded in this period.' : 'No payments recorded yet.']);
+  return ws;
+}
+
+/** "2026-11-30" -> "30 Nov 2026" */
+function excelText(day: string): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+function addSalarySheet(wb: Workbook, data: LedgerData) {
+  const summary = salarySummary(data);
+  const ws = wb.addWorksheet('Salaries', { views: [{ state: 'frozen', ySplit: 3, xSplit: 1 }] });
+  const cols = ['Worker', 'Job', 'Salary', 'How often', 'Last paid', `Paid in ${new Date().getFullYear()}`, 'Paid for this period', 'Next payday'];
+  ws.columns = [24, 14, 14, 22, 14, 16, 14, 14].map((width) => ({ width }));
+  addHeading(ws, 'Salaries: one line per worker on salary', cols.length);
+  styleHeaderRow(ws.addRow(cols));
+  const byId = new Map(live(data.workers).map((w) => [w.id, w]));
+  summary.workers.forEach((s, i) => {
+    const w = byId.get(s.id)!;
+    const row = ws.addRow([
+      s.name,
+      w.occupation || '-',
+      s.salary_amount,
+      frequencyText(w),
+      excelDay(s.last_paid) ?? 'Never',
+      s.paid_this_year,
+      s.paid_this_period ? 'Yes' : s.overdue ? 'No, overdue' : 'Not yet',
+      excelDay(s.next_payday) ?? '-',
+    ]);
+    setFormats(row, { 3: MONEY, 5: DATE, 6: MONEY, 8: DATE });
+    row.getCell(1).font = { bold: true };
+    if (s.overdue) row.getCell(7).font = { bold: true, color: { argb: RED } };
+    styleDataRow(row, i);
+  });
+  if (!summary.workers.length) ws.addRow(['No workers on salary.']);
   return ws;
 }
 
@@ -392,43 +496,58 @@ async function prepare() {
 }
 
 /**
- * The full report: About, Summary, All records, then one statement sheet per
- * worker (A to Z).
+ * The full report: About, Summary (work and pay), Salaries, All records, then
+ * one statement sheet per worker (A to Z).
  */
 export async function downloadLedgerReport() {
   const { data, device, ExcelJS, entriesOf, metricsOf } = await prepare();
   const workers = live(data.workers).sort(byName);
+  const paying = workers.filter((w) => !isSalary(w));
+  const salaried = workers.filter(isSalary);
   const wb = newWorkbook(ExcelJS);
 
   const sheets: Array<[string, string]> = [
-    ['Summary', 'One line per worker: what they owe, what they have paid, and how they are keeping up.'],
-    ['All records', 'Every payment and added debt, by date. Use the arrows in the top row to sort or filter.'],
-    ['One sheet per worker', 'Each worker\'s details and full payment history, named after the worker.'],
+    ['Summary', 'One line per worker on work and pay: what they owe, what they have paid, and how they are keeping up.'],
+    ...(salaried.length ? [['Salaries', 'One line per worker on salary: their pay, when it was last paid, and the next payday.'] as [string, string]] : []),
+    ['All records', 'Every payment, added debt and salary, by date. Use the arrows in the top row to sort or filter.'],
+    ['One sheet per worker', "Each worker's details and full history, named after the worker."],
   ];
-  const sheetsToLock = [
-    addAboutSheet(wb, device.device_name, data, metricsOf, sheets),
-    addSummarySheet(wb, workers, metricsOf),
-    addAllRecordsSheet(wb, workers, entriesOf),
-  ];
-  const nameFor = sheetNamer(['About', 'Summary', 'All records']);
+  const sheetsToLock = [addAboutSheet(wb, device.device_name, data, metricsOf, sheets), addSummarySheet(wb, paying, metricsOf)];
+  if (salaried.length) sheetsToLock.push(addSalarySheet(wb, data));
+  sheetsToLock.push(addAllRecordsSheet(wb, workers, entriesOf));
+  const nameFor = sheetNamer(['About', 'Summary', 'Salaries', 'All records']);
   for (const w of workers) {
-    sheetsToLock.push(addWorkerSheet(wb, nameFor(w.name), w, entriesOf(w.id), metricsOf(w)));
+    sheetsToLock.push(addWorkerSheet(wb, nameFor(w.name), w, entriesOf(w.id), metricsOf(w), data));
   }
   for (const ws of sheetsToLock) await lock(ws);
 
   await saveWorkbook(wb, `Payment Ledger report ${localDay()}.xlsx`);
 }
 
-/** One worker's statement, with the read-only notice. */
-export async function downloadWorkerStatement(workerId: string) {
+/**
+ * One worker's statement: everything, or one period. Excel (locked, with the
+ * read-only notice) or PDF (to send to the worker).
+ */
+export async function downloadWorkerStatement(workerId: string, options: Partial<StatementPeriod> & { format?: 'pdf' | 'xlsx' } = {}) {
+  const period = options.from && options.to ? { from: options.from, to: options.to } : undefined;
+  const label = period ? ` ${period.from} to ${period.to}` : ` ${localDay()}`;
+  if (options.format === 'pdf') {
+    const data = await db.snapshot();
+    const worker = live(data.workers).find((w) => w.id === workerId);
+    if (!worker) throw new Error('Worker not found');
+    const { statementPdf } = await import('./statementPdf');
+    const blob = await statementPdf(data, worker, period);
+    await saveFile(blob, `Statement - ${fileSafe(worker.name)} -${label}.pdf`);
+    return;
+  }
   const { data, ExcelJS, entriesOf, metricsOf } = await prepare();
   const worker = live(data.workers).find((w) => w.id === workerId);
   if (!worker) throw new Error('Worker not found');
 
   const wb = newWorkbook(ExcelJS);
-  const ws = addWorkerSheet(wb, sheetNamer([])(worker.name), worker, entriesOf(worker.id), metricsOf(worker));
+  const ws = addWorkerSheet(wb, sheetNamer([])(worker.name), worker, entriesOf(worker.id), metricsOf(worker), data, period);
   await lock(ws);
-  await saveWorkbook(wb, `Statement - ${fileSafe(worker.name)} - ${localDay()}.xlsx`);
+  await saveWorkbook(wb, `Statement - ${fileSafe(worker.name)} -${label}.xlsx`);
 }
 
 // ---------------------------------------------------------------- backup

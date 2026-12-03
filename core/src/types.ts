@@ -2,7 +2,11 @@
 // share file (with sync fields) are added in Phase 2.
 
 export type WorkerStatus = "ACTIVE" | "CLEARED" | "INACTIVE";
-export type LedgerEntryType = "DEBT_ADDED" | "PAYMENT";
+/** SALARY_PAID is money the business paid a worker; it never changes what they owe. */
+export type LedgerEntryType = "DEBT_ADDED" | "PAYMENT" | "SALARY_PAID";
+/** WORK_AND_PAY: pays back a car or loan plus interest. SALARY: is paid a fixed amount. */
+export type WorkerScheme = "WORK_AND_PAY" | "SALARY";
+export type SalaryFrequency = "MONTHLY" | "WEEKLY";
 export type LedgerEntrySource = "SMS_PARSED" | "MANUAL";
 export type SmsProvider = "MTN" | "TELECEL" | "AT" | "BANK" | "OTHER" | "UNKNOWN";
 

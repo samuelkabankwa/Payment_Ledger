@@ -16,6 +16,14 @@ const config: CapacitorConfig = {
     // The app never loads plain-http content.
     allowMixedContent: false,
   },
+  plugins: {
+    // The app draws behind the phone's status and navigation bars and pads
+    // its content with the --safe-area-inset-* CSS variables.
+    SystemBars: {
+      insetsHandling: 'css',
+      initialViewportFitValueHint: 'cover',
+    },
+  },
 };
 
 export default config;

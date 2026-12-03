@@ -27,6 +27,8 @@ export interface ShareCounts {
   workers: number;
   payments: number;
   debts: number;
+  /** Salary payments (version 2). Missing in files from version 1. */
+  salaries?: number;
   aliases: number;
   sms_patterns: number;
   /** Deleted records carried so the deletions reach other devices. */
@@ -87,6 +89,7 @@ export function countRecords(data: LedgerData): ShareCounts {
     workers: liveOf(data.workers).length,
     payments: entries.filter((e) => e.type === "PAYMENT").length,
     debts: entries.filter((e) => e.type === "DEBT_ADDED").length,
+    salaries: entries.filter((e) => e.type === "SALARY_PAID").length,
     aliases: liveOf(data.aliases).length,
     sms_patterns: liveOf(data.sms_patterns).length,
     deleted: TABLES.reduce((n, t) => n + data[t].filter((r) => r.deleted_at !== null).length, 0),
@@ -236,6 +239,7 @@ export interface ImportSummary {
   workers: ChangeCounts;
   payments: ChangeCounts;
   debts: ChangeCounts;
+  salaries: ChangeCounts;
   aliases: ChangeCounts;
   sms_patterns: ChangeCounts;
   /** Names of workers who are new or whose records change, for the preview. */
@@ -264,6 +268,7 @@ export function planImport(local: LedgerData, file: ShareFile, thisDeviceId: str
     workers: zero(),
     payments: zero(),
     debts: zero(),
+    salaries: zero(),
     aliases: zero(),
     sms_patterns: zero(),
     workers_affected: [],
@@ -280,7 +285,8 @@ export function planImport(local: LedgerData, file: ShareFile, thisDeviceId: str
     const record = byId[c.table].get(c.id);
     let bucket: ChangeCounts;
     if (c.table === "entries") {
-      bucket = record?.type === "DEBT_ADDED" ? summary.debts : summary.payments;
+      bucket =
+        record?.type === "DEBT_ADDED" ? summary.debts : record?.type === "SALARY_PAID" ? summary.salaries : summary.payments;
     } else {
       bucket = summary[c.table];
     }

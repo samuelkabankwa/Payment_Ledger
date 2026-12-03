@@ -24,7 +24,7 @@ export function calculateSuggestedEndDate(
  */
 export function computeWorkerBalance(
   initialDebt: number | string | any,
-  ledgerEntries: Array<{ type: "DEBT_ADDED" | "PAYMENT"; amount: number | string | any }>
+  ledgerEntries: Array<{ type: string; amount: number | string | any }>
 ) {
   const initial = Number(initialDebt) || 0;
   let totalDebtAdded = 0;

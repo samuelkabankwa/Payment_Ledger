@@ -24,6 +24,7 @@ type Kind =
   | "string"
   | "string?"
   | "number"
+  | "number?"
   | "int?"
   | "rev" // whole number, 1 or more
   | "bool"
@@ -58,6 +59,15 @@ const FIELDS: Record<TableName, Record<string, Kind>> = {
     status: ["ACTIVE", "CLEARED", "INACTIVE"],
     details: "object?",
     notes: "string?",
+    scheme: ["WORK_AND_PAY", "SALARY"],
+    item_price: "number?",
+    interest_rate: "number?",
+    salary_amount: "number?",
+    salary_frequency: "string?",
+    payday: "int?",
+    licence_number: "string?",
+    guarantor_name: "string?",
+    guarantor_phone: "string?",
   },
   aliases: {
     ...META,
@@ -67,7 +77,7 @@ const FIELDS: Record<TableName, Record<string, Kind>> = {
   entries: {
     ...META,
     worker_id: "id",
-    type: ["DEBT_ADDED", "PAYMENT"],
+    type: ["DEBT_ADDED", "PAYMENT", "SALARY_PAID"],
     amount: "number",
     entry_date: "date",
     payment_mode: "string?",
@@ -76,6 +86,7 @@ const FIELDS: Record<TableName, Record<string, Kind>> = {
     source: ["SMS_PARSED", "MANUAL"],
     provider: "string?",
     note: "string?",
+    pay_period: "string?",
   },
   sms_patterns: {
     ...META,
@@ -94,6 +105,11 @@ const FIELDS: Record<TableName, Record<string, Kind>> = {
   },
 };
 
+/** Values for fields that files from older versions do not have. */
+const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
+  workers: { scheme: "WORK_AND_PAY" },
+};
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Why the value does not fit, or null when it does. */
@@ -110,6 +126,8 @@ function problemWith(value: unknown, kind: Kind): string | null {
       return value === null || typeof value === "string" ? null : "must be text or empty";
     case "number":
       return typeof value === "number" && Number.isFinite(value) ? null : "must be a number";
+    case "number?":
+      return value === null || (typeof value === "number" && Number.isFinite(value)) ? null : "must be a number or empty";
     case "int?":
       return value === null || (Number.isInteger(value) && (value as number) >= 0) ? null : "must be a whole number or empty";
     case "rev":
@@ -140,7 +158,7 @@ function cleanRecord(table: TableName, raw: unknown, index: number): Record<stri
   const out: Record<string, unknown> = {};
   for (const [field, kind] of Object.entries(FIELDS[table])) {
     // A missing optional field is read as empty.
-    const value = field in src ? src[field] : null;
+    const value = field in src ? src[field] : (DEFAULTS[table]?.[field] ?? null);
     const problem = problemWith(value, kind);
     if (problem) throw new InvalidRecordError(table, index, field, problem);
     out[field] = value;
