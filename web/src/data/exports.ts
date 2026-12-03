@@ -2,7 +2,7 @@
 //
 // The three reports keep the old server's layout (api/src/services/
 // excel.service.ts). Files are downloaded in the browser; on the phone they
-// will go through the Android share sheet (Phase 7).
+// go through the Android share sheet.
 
 import type ExcelJSType from 'exceljs';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@ledger/core';
 import { db } from './db';
 import { getDevice } from './device';
+import { isNativeApp, shareFromApp } from '../native/sharedFiles';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const MONEY = '"GHS "#,##0.00';
@@ -33,7 +34,9 @@ function showDay(day: string): string {
   return new Date(y, m - 1, d).toLocaleDateString();
 }
 
-export function saveFile(blob: Blob, filename: string) {
+/** Downloads the file on a PC; on the phone, opens the share sheet. */
+export async function saveFile(blob: Blob, filename: string): Promise<void> {
+  if (isNativeApp) return shareFromApp(blob, filename);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -46,7 +49,7 @@ export function saveFile(blob: Blob, filename: string) {
 
 async function saveWorkbook(wb: ExcelJSType.Workbook, filename: string) {
   const buffer = await wb.xlsx.writeBuffer();
-  saveFile(new Blob([buffer], { type: XLSX_TYPE }), filename);
+  await saveFile(new Blob([buffer], { type: XLSX_TYPE }), filename);
 }
 
 function entriesByWorker(data: LedgerData) {
@@ -391,5 +394,5 @@ export async function buildBackup() {
 
 export async function downloadBackup() {
   const backup = await buildBackup();
-  saveFile(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }), `payment_ledger_backup_${today()}.json`);
+  await saveFile(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }), `payment_ledger_backup_${today()}.json`);
 }

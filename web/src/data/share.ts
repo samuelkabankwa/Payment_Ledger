@@ -8,7 +8,6 @@ import {
   planImport,
   readShareFile,
   shareFileName,
-  SHARE_MIME_TYPE,
   type ImportPlan,
   type ShareFile,
   type ShareManifest,
@@ -35,7 +34,8 @@ export async function downloadShareFile(): Promise<ShareManifest['counts']> {
   const now = new Date();
   const data = await db.snapshot();
   const bytes = await createShareFile(data, device, now);
-  saveFile(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: SHARE_MIME_TYPE }), shareFileName(device, now));
+  // Phones do not know the .pledger type; plain data travels best through other apps.
+  await saveFile(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), shareFileName(device, now));
   await db.setMeta('last_share_created_at', now.toISOString());
   return countRecords(data);
 }

@@ -1,13 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileDown, FileUp, Loader2, Share2, X } from 'lucide-react';
 import { ShareFileError, hasProblems, type ChangeCounts, type ImportPlan, type ShareFile } from '@ledger/core';
 import { downloadShareFile, importShareFile, previewShareFile } from '../data/share';
+import { isNativeApp, type IncomingFile } from '../native/sharedFiles';
 
 interface ShareModalProps {
   isOpen: boolean;
   onClose: () => void;
   /** Called after records were brought in, so screens can reload. */
   onImported: (message: string) => void;
+  /** A file opened with, or shared to, the app; shown at once as a preview. */
+  incoming?: IncomingFile | null;
 }
 
 type Step =
@@ -39,9 +42,16 @@ function when(iso: string): string {
     : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function ShareModal({ isOpen, onClose, onImported }: ShareModalProps) {
+export function ShareModal({ isOpen, onClose, onImported, incoming }: ShareModalProps) {
   const [step, setStep] = useState<Step>({ kind: 'menu' });
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!incoming) return;
+    if ('error' in incoming) setStep({ kind: 'error', message: incoming.error });
+    else void handleFileChosen(incoming.file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   if (!isOpen) return null;
 
@@ -56,7 +66,7 @@ export function ShareModal({ isOpen, onClose, onImported }: ShareModalProps) {
       const counts = await downloadShareFile();
       setStep({
         kind: 'menu',
-        created: `Share file saved with ${plural(counts.workers, 'worker')} and ${plural(counts.payments, 'payment')}.`,
+        created: `Share file made with ${plural(counts.workers, 'worker')} and ${plural(counts.payments, 'payment')}.`,
       });
     } catch (err) {
       setStep({ kind: 'error', message: err instanceof Error ? err.message : 'The share file could not be made.' });
@@ -119,7 +129,7 @@ export function ShareModal({ isOpen, onClose, onImported }: ShareModalProps) {
                 <span>
                   <span className="block font-semibold text-white">Send records to another device</span>
                   <span className="block text-slate-400 mt-0.5">
-                    Makes a share file with all records on this device. Send it by WhatsApp, email or USB.
+                    Makes a share file with all records on this device. Send it by WhatsApp, email, Drive or USB.
                   </span>
                 </span>
               </button>
@@ -139,7 +149,8 @@ export function ShareModal({ isOpen, onClose, onImported }: ShareModalProps) {
               <input
                 ref={fileInput}
                 type="file"
-                accept=".pledger,application/zip,application/octet-stream"
+                // Phones do not know .pledger, so any file can be picked there; it is checked when opened.
+                accept={isNativeApp ? undefined : '.pledger'}
                 className="hidden"
                 onChange={(e) => handleFileChosen(e.target.files?.[0])}
               />

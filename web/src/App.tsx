@@ -8,6 +8,7 @@ import { QuickAddPaymentModal } from './components/QuickAddPaymentModal';
 import { AddWorkerModal } from './components/AddWorkerModal';
 import { TrainSmsModal } from './components/TrainSmsModal';
 import { ShareModal } from './components/ShareModal';
+import { onIncomingFile, type IncomingFile } from './native/sharedFiles';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { api } from './services/api';
 import { Worker } from './types';
@@ -25,6 +26,17 @@ export default function App() {
   const [workerToEdit, setWorkerToEdit] = useState<Worker | null>(null);
   const [isTrainModalOpen, setIsTrainModalOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [incomingFile, setIncomingFile] = useState<IncomingFile | null>(null);
+
+  // A share file opened with, or shared to, the phone app goes straight to its preview.
+  useEffect(
+    () =>
+      onIncomingFile((incoming) => {
+        setIncomingFile(incoming);
+        setIsShareOpen(true);
+      }),
+    []
+  );
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Toasts
@@ -186,8 +198,12 @@ export default function App() {
       {/* Share records with another device */}
       <ShareModal
         isOpen={isShareOpen}
-        onClose={() => setIsShareOpen(false)}
+        onClose={() => {
+          setIsShareOpen(false);
+          setIncomingFile(null);
+        }}
         onImported={handleWorkerSaved}
+        incoming={incomingFile}
       />
 
       {/* Toasts Container */}
