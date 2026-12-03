@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Eye, Loader2, PencilLine, Settings, X } from 'lucide-react';
+import { Database, Eye, Loader2, PencilLine, Settings, ShieldCheck, X } from 'lucide-react';
 import type { DeviceInfo } from '@ledger/core';
 import { DEVICE_NAME_MAX, markDeviceSetUp, updateDevice } from '../data/device';
 import { useDevice } from '../state/DeviceContext';
+import { getSafetyStatus, onSafetyChange, type SafetyStatus } from '../data/safety';
+import { api, reportFileError } from '../services/api';
 
 interface DeviceSettingsModalProps {
   isOpen: boolean;
@@ -33,6 +35,14 @@ export function DeviceSettingsModal({ isOpen, firstRun, onClose, onSaved }: Devi
   const [role, setRole] = useState<DeviceInfo['role']>('recorder');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [safety, setSafety] = useState<SafetyStatus | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || firstRun) return;
+    const load = () => void getSafetyStatus().then(setSafety).catch(() => setSafety(null));
+    load();
+    return onSafetyChange(load);
+  }, [isOpen, firstRun]);
 
   useEffect(() => {
     if (!isOpen || !device) return;
@@ -141,6 +151,8 @@ export function DeviceSettingsModal({ isOpen, firstRun, onClose, onSaved }: Devi
             </p>
           </fieldset>
 
+          {!firstRun && safety && <SafetySection safety={safety} />}
+
           {error && <p className="text-rose-300">{error}</p>}
         </div>
 
@@ -158,6 +170,41 @@ export function DeviceSettingsModal({ isOpen, firstRun, onClose, onSaved }: Devi
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function describeCopy(safety: SafetyStatus): string {
+  const copy = safety.lastCopy;
+  if (!copy) return 'No backup or share file has been made on this device yet.';
+  const when = new Date(copy.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return `Last ${copy.kind === 'backup' ? 'backup' : 'share file'}: ${when}.`;
+}
+
+function SafetySection({ safety }: { safety: SafetyStatus }) {
+  const { storage } = safety;
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="font-semibold text-white">Keeping records safe</div>
+      <p className="flex items-start gap-2 text-slate-300">
+        <ShieldCheck className={`w-4 h-4 mt-0.5 shrink-0 ${storage.protected ? 'text-emerald-400' : 'text-rose-400'}`} />
+        <span>
+          {storage.native
+            ? 'Records are stored on this phone. They are removed only if the app is uninstalled or its storage is cleared.'
+            : storage.protected
+              ? 'This browser has promised to keep the records.'
+              : 'This browser has not promised to keep the records and may clear them if space runs low.'}
+        </span>
+      </p>
+      <p className="text-slate-300">{describeCopy(safety)}</p>
+      <button
+        type="button"
+        onClick={() => void api.downloadBackup().catch(reportFileError)}
+        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+      >
+        <Database className="w-4 h-4 text-cyan-400" />
+        Make a backup now
+      </button>
     </div>
   );
 }

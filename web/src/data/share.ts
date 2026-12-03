@@ -17,6 +17,7 @@ import {
 import { db } from './db';
 import { getDevice } from './device';
 import { saveFile } from './exports';
+import { recordCopy } from './safety';
 
 /** One line per import, newest first, kept on this device only. */
 export interface ImportHistoryItem {
@@ -38,7 +39,7 @@ export async function downloadShareFile(): Promise<ShareManifest['counts']> {
   const bytes = await createShareFile(data, device, now);
   // Phones do not know the .pledger type; plain data travels best through other apps.
   await saveFile(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), shareFileName(now));
-  await db.setMeta('last_share_created_at', now.toISOString());
+  await recordCopy('share');
   return countRecords(data);
 }
 

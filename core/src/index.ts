@@ -11,3 +11,4 @@ export * from "./sync/checks";
 export * from "./share/validate";
 export * from "./share/shareFile";
 export * from "./share/backupFile";
+export * from "./safety";

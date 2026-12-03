@@ -22,6 +22,7 @@ import {
 import { db } from './db';
 import { getDevice } from './device';
 import { isNativeApp, shareFromApp } from '../native/sharedFiles';
+import { recordCopy } from './safety';
 
 type Workbook = ExcelJSType.Workbook;
 type Worksheet = ExcelJSType.Worksheet;
@@ -453,4 +454,5 @@ export async function downloadBackup() {
     new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
     `payment_ledger_backup_${localDay()}.json`
   );
+  await recordCopy('backup');
 }

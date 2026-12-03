@@ -9,6 +9,7 @@ import { AddWorkerModal } from './components/AddWorkerModal';
 import { TrainSmsModal } from './components/TrainSmsModal';
 import { ShareModal } from './components/ShareModal';
 import { DeviceSettingsModal } from './components/DeviceSettingsModal';
+import { SafetyBanner } from './components/SafetyBanner';
 import { isDeviceSetUp } from './data/device';
 import { useDevice } from './state/DeviceContext';
 import { onIncomingFile, type IncomingFile } from './native/sharedFiles';
@@ -140,6 +141,9 @@ export default function App() {
         onOpenSettings={() => setSettingsMode('open')}
         onOpenShare={() => setIsShareOpen(true)}
       />
+
+      {/* Backup reminder and storage warning */}
+      <SafetyBanner refreshKey={refreshKey} onOpenShare={() => setIsShareOpen(true)} />
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">

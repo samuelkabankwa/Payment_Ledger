@@ -114,7 +114,7 @@ export function Navbar({
               <button
                 onClick={onOpenTrainModal}
                 title="Train SMS Templates & Manage Formats"
-                className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 hover:text-indigo-200 border border-indigo-500/30 text-sm font-medium transition-all"
+                className="hidden md:flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 hover:text-indigo-200 border border-indigo-500/30 text-sm font-medium transition-all"
               >
                 <Sparkles className="w-4 h-4 text-indigo-400" />
                 <span className="hidden xl:inline">Train SMS</span>
@@ -162,8 +162,8 @@ export function Navbar({
 
             <button
               onClick={handleBackup}
-              title="Download Full Database JSON Backup"
-              className="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-sm font-medium flex items-center gap-2 transition-all"
+              title="Backup: a full copy of all records (also in Settings)"
+              className="hidden sm:flex p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-sm font-medium items-center gap-2 transition-all"
             >
               <Database className="w-4 h-4 text-cyan-400" />
               <span className="hidden lg:inline">Backup</span>
