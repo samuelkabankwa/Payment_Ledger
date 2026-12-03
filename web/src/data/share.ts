@@ -35,7 +35,7 @@ export async function downloadShareFile(): Promise<ShareManifest['counts']> {
   const data = await db.snapshot();
   const bytes = await createShareFile(data, device, now);
   // Phones do not know the .pledger type; plain data travels best through other apps.
-  await saveFile(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), shareFileName(device, now));
+  await saveFile(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), shareFileName(now));
   await db.setMeta('last_share_created_at', now.toISOString());
   return countRecords(data);
 }

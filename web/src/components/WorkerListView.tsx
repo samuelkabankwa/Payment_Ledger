@@ -92,20 +92,12 @@ export function WorkerListView({
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
-            onClick={() => void api.downloadAllWorkersSummary().catch(reportFileError)}
+            onClick={() => void api.downloadLedgerReport().catch(reportFileError)}
             className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs shadow-sm transition-all"
-            title="Download debt and pace summary sheet for all workers"
+            title="Excel report: summary, all records by date, and a statement for each worker (read only)"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-            <span>Summary (Excel)</span>
-          </button>
-          <button
-            onClick={() => void api.downloadAllRecords().catch(reportFileError)}
-            className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-md shadow-emerald-500/20 transition-all"
-            title="Download all ledger entries for all drivers, sorted by date"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>All Records (Excel)</span>
+            <span>Excel report</span>
           </button>
           <button
             onClick={onOpenAddWorker}

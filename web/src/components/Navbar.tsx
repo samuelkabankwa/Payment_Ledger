@@ -27,7 +27,7 @@ export function Navbar({
   onOpenShare,
 }: NavbarProps) {
   const handleExportAll = () => {
-    void api.downloadAllWorkersSummary().catch(reportFileError);
+    void api.downloadLedgerReport().catch(reportFileError);
   };
 
   const handleBackup = () => {
@@ -134,7 +134,7 @@ export function Navbar({
 
             <button
               onClick={handleExportAll}
-              title="Export All Workers Summary to Excel"
+              title="Excel report of all workers and payments (read only)"
               className="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-sm font-medium flex items-center gap-2 transition-all"
             >
               <Download className="w-4 h-4 text-emerald-400" />

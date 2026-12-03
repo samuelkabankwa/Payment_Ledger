@@ -104,10 +104,9 @@ describe("share file", () => {
     assert.equal((await readShareFile(bytes)).manifest.counts.workers, 1);
   });
 
-  test("file name is readable and safe", () => {
-    const name = shareFileName({ device_name: 'Kwame: "main" phone' }, new Date(2026, 11, 3, 14, 5));
-    assert.equal(name, "Ledger - Kwame main phone - 2026-12-03 1405.pledger");
-    assert.equal(shareFileName({ device_name: "  " }, new Date(2026, 0, 2, 3, 4)), "Ledger - device - 2026-01-02 0304.pledger");
+  test("file name shows the time but not the device", () => {
+    assert.equal(shareFileName(new Date(2026, 11, 3, 14, 5)), "Ledger 2026-12-03 1405.pledger");
+    assert.equal(shareFileName(new Date(2026, 0, 2, 3, 4)), "Ledger 2026-01-02 0304.pledger");
   });
 });
 

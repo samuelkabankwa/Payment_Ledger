@@ -31,7 +31,7 @@ import {
 } from '@ledger/core';
 import { db } from './db';
 import { getDevice } from './device';
-import { downloadBackup, downloadAllRecords, downloadAllWorkersSummary, downloadWorkerStatement } from './exports';
+import { downloadBackup, downloadLedgerReport, downloadWorkerStatement } from './exports';
 
 /** Same shape as the server's errors, so the screens handle them unchanged. */
 export class ApiError extends Error {
@@ -601,8 +601,7 @@ export const api = {
   },
 
   // Files made on this device (these replace the old server download links)
-  downloadAllWorkersSummary: () => downloadAllWorkersSummary(),
-  downloadAllRecords: () => downloadAllRecords(),
+  downloadLedgerReport: () => downloadLedgerReport(),
   downloadWorkerStatement: (workerId: string) => downloadWorkerStatement(workerId),
   downloadBackup: () => downloadBackup(),
 };

@@ -121,13 +121,15 @@ export async function createShareFile(
   );
 }
 
-/** A file name people can recognise, e.g. "Ledger - Kwame's phone - 2026-12-03 1405.pledger". */
-export function shareFileName(device: Pick<DeviceInfo, "device_name">, now = new Date()): string {
+/**
+ * A file name people can recognise, e.g. "Ledger 2026-12-03 1405.pledger".
+ * The device name stays inside the file: names show wherever a file is sent.
+ */
+export function shareFileName(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const stamp =
     `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ` + `${pad(now.getHours())}${pad(now.getMinutes())}`;
-  const name = device.device_name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().slice(0, 40) || "device";
-  return `Ledger - ${name} - ${stamp}${SHARE_EXTENSION}`;
+  return `Ledger ${stamp}${SHARE_EXTENSION}`;
 }
 
 const NOT_OURS = "This is not a Payment Ledger share file.";
