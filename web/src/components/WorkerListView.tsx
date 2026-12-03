@@ -18,7 +18,7 @@ import {
   formatPercentage,
   formatRelativeDays,
 } from '../utils/formatters';
-import { api } from '../services/api';
+import { api, reportFileError } from '../services/api';
 
 interface WorkerListViewProps {
   workers: Worker[];
@@ -74,7 +74,7 @@ export function WorkerListView({
 
   const handleExportStatement = (workerId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    window.open(api.getWorkerExportUrl(workerId), '_blank');
+    void api.downloadWorkerStatement(workerId).catch(reportFileError);
   };
 
   return (
@@ -92,7 +92,7 @@ export function WorkerListView({
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
-            onClick={() => window.open(api.getExportAllUrl(), '_blank')}
+            onClick={() => void api.downloadAllWorkersSummary().catch(reportFileError)}
             className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs shadow-sm transition-all"
             title="Download debt and pace summary sheet for all workers"
           >
@@ -100,7 +100,7 @@ export function WorkerListView({
             <span>Summary (Excel)</span>
           </button>
           <button
-            onClick={() => window.open(api.getAllRecordsChronologicalUrl(), '_blank')}
+            onClick={() => void api.downloadAllRecords().catch(reportFileError)}
             className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-md shadow-emerald-500/20 transition-all"
             title="Download all ledger entries for all drivers, sorted by date"
           >

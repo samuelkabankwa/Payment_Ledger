@@ -8,7 +8,7 @@ import {
   FileSpreadsheet,
   Sparkles,
 } from 'lucide-react';
-import { api } from '../services/api';
+import { api, reportFileError } from '../services/api';
 
 interface NavbarProps {
   currentTab: 'dashboard' | 'leaderboard' | 'workers';
@@ -24,11 +24,11 @@ export function Navbar({
   onOpenTrainModal,
 }: NavbarProps) {
   const handleExportAll = () => {
-    window.open(api.getExportAllUrl(), '_blank');
+    void api.downloadAllWorkersSummary().catch(reportFileError);
   };
 
   const handleBackup = () => {
-    window.open(api.getBackupUrl(), '_blank');
+    void api.downloadBackup().catch(reportFileError);
   };
 
   return (

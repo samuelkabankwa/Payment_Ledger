@@ -18,7 +18,7 @@ import {
   Clock,
   Sliders,
 } from 'lucide-react';
-import { api } from '../services/api';
+import { api, reportFileError } from '../services/api';
 import { Worker, LedgerEntry, WorkerAlias } from '../types';
 import {
   formatCurrency,
@@ -153,7 +153,7 @@ export function WorkerDetailView({
   };
 
   const handleExportStatement = () => {
-    window.open(api.getWorkerExportUrl(workerId), '_blank');
+    void api.downloadWorkerStatement(workerId).catch(reportFileError);
   };
 
   if (isLoading) {
