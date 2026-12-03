@@ -32,22 +32,23 @@ export function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 text-white">
+    <header className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 text-white pt-[env(safe-area-inset-top)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-6 min-w-0">
             <div
-              className="flex items-center gap-3 cursor-pointer group"
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer group min-w-0"
               onClick={() => onSelectTab('dashboard')}
             >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
                 <FileSpreadsheet className="w-5 h-5 text-white" />
               </div>
               <div>
-                <div className="font-bold text-lg tracking-tight flex items-center gap-2">
-                  <span>Worker Debt Ledger</span>
-                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <div className="font-bold text-base sm:text-lg tracking-tight flex items-center gap-2 whitespace-nowrap">
+                  <span className="sm:hidden">Ledger</span>
+                  <span className="hidden sm:inline">Worker Debt Ledger</span>
+                  <span className="hidden sm:inline text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     Live
                   </span>
                 </div>
@@ -98,12 +99,12 @@ export function Navbar({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {onOpenTrainModal && (
               <button
                 onClick={onOpenTrainModal}
                 title="Train SMS Templates & Manage Formats"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 hover:text-indigo-200 border border-indigo-500/30 text-sm font-medium transition-all"
+                className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 hover:text-indigo-200 border border-indigo-500/30 text-sm font-medium transition-all"
               >
                 <Sparkles className="w-4 h-4 text-indigo-400" />
                 <span className="hidden xl:inline">Train SMS</span>
@@ -112,7 +113,7 @@ export function Navbar({
 
             <button
               onClick={onOpenQuickAdd}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm shadow-md shadow-emerald-500/25 transition-all transform active:scale-95"
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg bg-emerald-500 whitespace-nowrap hover:bg-emerald-400 text-slate-950 font-semibold text-sm shadow-md shadow-emerald-500/25 transition-all transform active:scale-95"
             >
               <Zap className="w-4 h-4 fill-current" />
               <span className="hidden sm:inline">Quick Add (Paste SMS)</span>
