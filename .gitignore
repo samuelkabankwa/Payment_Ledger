@@ -11,3 +11,5 @@ build
 /api/scripts/clean-test-data.ts
 /api/scripts/import-legacy.ts
 /api/scripts/seed-and-clean.ts
+# Local data backups (contain personal data, never commit)
+/backups/
