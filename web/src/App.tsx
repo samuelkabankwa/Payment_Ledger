@@ -7,6 +7,7 @@ import { WorkerDetailView } from './components/WorkerDetailView';
 import { QuickAddPaymentModal } from './components/QuickAddPaymentModal';
 import { AddWorkerModal } from './components/AddWorkerModal';
 import { TrainSmsModal } from './components/TrainSmsModal';
+import { ShareModal } from './components/ShareModal';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { api } from './services/api';
 import { Worker } from './types';
@@ -23,6 +24,7 @@ export default function App() {
   const [isAddWorkerOpen, setIsAddWorkerOpen] = useState(false);
   const [workerToEdit, setWorkerToEdit] = useState<Worker | null>(null);
   const [isTrainModalOpen, setIsTrainModalOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Toasts
@@ -111,6 +113,7 @@ export default function App() {
         onSelectTab={handleSelectTab}
         onOpenQuickAdd={() => handleOpenQuickAdd()}
         onOpenTrainModal={() => setIsTrainModalOpen(true)}
+        onOpenShare={() => setIsShareOpen(true)}
       />
 
       {/* Main Content Area */}
@@ -128,6 +131,7 @@ export default function App() {
           <>
             {currentTab === 'dashboard' && (
               <DashboardView
+                key={refreshKey}
                 onSelectWorker={handleSelectWorker}
                 onOpenQuickAddWithWorker={(id) => handleOpenQuickAdd(id)}
                 onViewAllWorkers={() => setCurrentTab('workers')}
@@ -135,7 +139,7 @@ export default function App() {
             )}
 
             {currentTab === 'leaderboard' && (
-              <LeaderboardView onSelectWorker={handleSelectWorker} />
+              <LeaderboardView key={refreshKey} onSelectWorker={handleSelectWorker} />
             )}
 
             {currentTab === 'workers' && (
@@ -177,6 +181,13 @@ export default function App() {
         onClose={() => setIsTrainModalOpen(false)}
         onPatternSaved={() => showToast('success', 'SMS Pattern saved and active for future SMS!')}
         onShowToast={showToast}
+      />
+
+      {/* Share records with another device */}
+      <ShareModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        onImported={handleWorkerSaved}
       />
 
       {/* Toasts Container */}

@@ -8,3 +8,5 @@ export * from "./sms/match";
 export * from "./sync/meta";
 export * from "./sync/merge";
 export * from "./sync/checks";
+export * from "./share/validate";
+export * from "./share/shareFile";

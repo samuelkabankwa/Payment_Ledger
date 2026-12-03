@@ -7,6 +7,7 @@ import {
   Database,
   FileSpreadsheet,
   Sparkles,
+  Share2,
 } from 'lucide-react';
 import { api, reportFileError } from '../services/api';
 
@@ -15,6 +16,7 @@ interface NavbarProps {
   onSelectTab: (tab: 'dashboard' | 'leaderboard' | 'workers') => void;
   onOpenQuickAdd: () => void;
   onOpenTrainModal?: () => void;
+  onOpenShare: () => void;
 }
 
 export function Navbar({
@@ -22,6 +24,7 @@ export function Navbar({
   onSelectTab,
   onOpenQuickAdd,
   onOpenTrainModal,
+  onOpenShare,
 }: NavbarProps) {
   const handleExportAll = () => {
     void api.downloadAllWorkersSummary().catch(reportFileError);
@@ -118,6 +121,15 @@ export function Navbar({
               <Zap className="w-4 h-4 fill-current" />
               <span className="hidden sm:inline">Quick Add (Paste SMS)</span>
               <span className="sm:hidden">Add SMS</span>
+            </button>
+
+            <button
+              onClick={onOpenShare}
+              title="Send records to another device, or open a share file"
+              className="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-sm font-medium flex items-center gap-2 transition-all"
+            >
+              <Share2 className="w-4 h-4 text-sky-400" />
+              <span className="hidden lg:inline">Share</span>
             </button>
 
             <button
