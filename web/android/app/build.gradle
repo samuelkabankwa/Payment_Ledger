@@ -16,8 +16,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing. The key and its password never go in this project:
+    // they are read from environment variables set in your own terminal for
+    // the build (see docs/release.md). Without them, the release build is
+    // left unsigned.
+    def keystorePath = System.getenv("LEDGER_KEYSTORE")
+    def storePass = System.getenv("LEDGER_STORE_PASSWORD")
+    def releaseSigned = keystorePath && storePass && file(keystorePath).exists()
+    signingConfigs {
+        if (releaseSigned) {
+            release {
+                storeFile file(keystorePath)
+                storePassword storePass
+                keyAlias System.getenv("LEDGER_KEY_ALIAS") ?: "payment-ledger"
+                keyPassword System.getenv("LEDGER_KEY_PASSWORD") ?: storePass
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigned) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

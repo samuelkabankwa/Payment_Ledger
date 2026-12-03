@@ -13,3 +13,9 @@ build
 /api/scripts/seed-and-clean.ts
 # Local data backups (contain personal data, never commit)
 /backups/
+
+# App signing keys (keep them outside this project and backed up; never commit)
+*.jks
+*.keystore
+*.p12
+keystore.properties
