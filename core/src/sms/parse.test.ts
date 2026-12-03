@@ -189,9 +189,9 @@ describe("AT Money", () => {
 });
 
 describe("unknown messages", () => {
-  test("fall back to the generic reader", () => {
+  test("fall back to the general reader", () => {
     const r = parseSms("You got GHS 20 by cash on 01/12/2026 ID: XY99", { today });
-    assert.equal(r.pattern_name, "Generic Fallback");
+    assert.equal(r.pattern_name, "General reader");
     assert.equal(r.provider, "UNKNOWN");
     assert.equal(r.amount, 20);
     assert.equal(r.transaction_ref, "XY99");
@@ -230,7 +230,7 @@ describe("taught formats", () => {
   test("inactive or broken formats are skipped", () => {
     const broken: SmsPatternDef = { ...bank, name: "Broken", pattern_regex: "(" };
     const r = parseSms(sms, { today, patterns: [broken, { ...bank, is_active: false }] });
-    assert.equal(r.pattern_name, "Generic Fallback");
+    assert.equal(r.pattern_name, "General reader");
   });
 
   test("testPattern reports a bad regex instead of throwing", () => {
@@ -257,14 +257,12 @@ describe("taught formats", () => {
     assert.equal(r.transaction_ref, "ZZ22");
   });
 
-  test("current behaviour: a sender name at the end is cut to its first letter", () => {
-    // Known weakness carried over from the server: when nothing fixed
-    // follows the sender, the lazy capture stops after one character.
+  test("a sender name near the end is read whole", () => {
     const gen = generateRegexPattern(
       "Credit of GHS 300.00 ref QQ11 from KOJO ANTWI. Thanks",
       { amount: "300.00", transaction_ref: "QQ11", sender_name: "KOJO ANTWI" },
       today
     );
-    assert.equal(gen.test_result.sender_name, "K");
+    assert.equal(gen.test_result.sender_name, "KOJO ANTWI");
   });
 });

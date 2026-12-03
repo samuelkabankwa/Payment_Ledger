@@ -77,7 +77,8 @@ export interface LedgerEntry {
 
 export interface ParsedSmsResult {
   parsed: {
-    provider: 'MTN' | 'TELECEL' | 'AT' | 'BANK' | 'OTHER' | 'UNKNOWN';
+    provider: 'MTN' | 'TELECEL' | 'AT' | 'GMONEY' | 'BANK' | 'OTHER' | 'UNKNOWN';
+    direction?: 'IN' | 'OUT' | null;
     amount: number | null;
     entry_date: string;
     sender_name: string | null;

@@ -8,11 +8,16 @@ export type LedgerEntryType = "DEBT_ADDED" | "PAYMENT" | "SALARY_PAID";
 export type WorkerScheme = "WORK_AND_PAY" | "SALARY";
 export type SalaryFrequency = "MONTHLY" | "WEEKLY";
 export type LedgerEntrySource = "SMS_PARSED" | "MANUAL";
-export type SmsProvider = "MTN" | "TELECEL" | "AT" | "BANK" | "OTHER" | "UNKNOWN";
+export type SmsProvider = "MTN" | "TELECEL" | "AT" | "GMONEY" | "BANK" | "OTHER" | "UNKNOWN";
+
+/** IN: money received. OUT: money sent, paid or withdrawn. null: cannot tell. */
+export type SmsDirection = "IN" | "OUT" | null;
 
 /** What the SMS reader pulled out of one message. */
 export interface ParsedSms {
   provider: SmsProvider;
+  /** Whether the message is about money received or money going out. */
+  direction?: SmsDirection;
   amount: number | null;
   /** YYYY-MM-DD */
   entry_date: string;

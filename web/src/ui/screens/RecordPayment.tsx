@@ -12,9 +12,18 @@ import type { Worker } from '../../types';
 
 type Mode = 'paste' | 'manual';
 
+const SERVICE: Record<string, string> = {
+  MTN: 'MTN MoMo',
+  TELECEL: 'Telecel Cash',
+  AT: 'AT Money',
+  GMONEY: 'G-Money',
+  BANK: 'Bank',
+};
+
 interface Parsed {
   parsed: {
     provider: string;
+    direction?: 'IN' | 'OUT' | null;
     amount: number | null;
     entry_date: string;
     date_missing: boolean;
@@ -82,7 +91,9 @@ export function RecordPayment({ workerId, sms }: { workerId?: string; sms?: stri
   }, [text, workers, workerId]);
 
   const p = result?.parsed;
-  const readOk = !!p && p.success && p.amount !== null && !!p.transaction_ref;
+  // A message about money sent, paid or withdrawn is never saved as a payment received.
+  const goingOut = p?.direction === 'OUT';
+  const readOk = !!p && p.success && p.amount !== null && !!p.transaction_ref && !goingOut;
   const dup = useDuplicate(mode === 'paste' && readOk ? p!.transaction_ref! : '');
   const matched = result?.suggested_worker && workers.some((w) => w.id === result.suggested_worker!.id) ? result.suggested_worker : null;
   const whoWorker = workers.find((w) => w.id === who);
@@ -203,7 +214,7 @@ export function RecordPayment({ workerId, sms }: { workerId?: string; sms?: stri
             <div className="field" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, padding: '12px 14px 14px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <label className="label" htmlFor="sms">
-                  MoMo message
+                  Payment message
                 </label>
                 <button className="btn btn-g btn-sm" type="button" onClick={paste} style={{ margin: '-10px -8px -10px 0', color: 'var(--accent-text)' }}>
                   <Icon name="paste" size="s" />
@@ -215,14 +226,20 @@ export function RecordPayment({ workerId, sms }: { workerId?: string; sms?: stri
             {!text && (
               <div className="hint" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '0 4px' }}>
                 <Icon name="info" size="s" />
-                <span>In Messages, press and hold the MoMo message, copy it, then paste it here.</span>
+                <span>In Messages, press and hold the message that says you received money (MoMo, Telecel Cash, AT Money, G-Money or bank), copy it, then paste it here.</span>
               </div>
             )}
           </div>
 
           {result && !readOk && (
             <>
-              <Warn title="This isn't a payment message.">Copy the MoMo message that says money was received, or type the payment in.</Warn>
+              {goingOut ? (
+                <Warn title="This message is for money sent out.">
+                  It says money was sent, paid or withdrawn, not received. Copy the message that says you received the payment, or type it in.
+                </Warn>
+              ) : (
+                <Warn title="This isn't a payment message.">Copy the mobile money message that says money was received, or type the payment in.</Warn>
+              )}
               <button className="btn btn-s" type="button" onClick={toManual}>
                 <Icon name="pencil" size="s" />
                 Type it in instead
@@ -285,6 +302,18 @@ export function RecordPayment({ workerId, sms }: { workerId?: string; sms?: stri
                     <dt>Transaction ID</dt>
                     <dd className="num">{p!.transaction_ref}</dd>
                   </div>
+                  {SERVICE[p!.provider] && (
+                    <div className="kv">
+                      <dt>From</dt>
+                      <dd>{SERVICE[p!.provider]}</dd>
+                    </div>
+                  )}
+                  {p!.note && (
+                    <div className="kv">
+                      <dt>Reference</dt>
+                      <dd className="ellipsis" style={{ maxWidth: 200 }}>{p!.note}</dd>
+                    </div>
+                  )}
                 </dl>
               </section>
 

@@ -1,6 +1,8 @@
-// Reads mobile money SMS messages (MTN MoMo, Telecel Cash, AT Money and
-// formats the user has taught the app) into a payment: amount, transaction
-// ID, sender, phone, date and note.
+// Reads mobile money SMS messages into a payment: amount, transaction ID,
+// sender, phone, date and note. Formats the user has taught come first, then
+// the built-in MTN MoMo, Telecel Cash and AT Money readers, then a general
+// reader (read.ts) that handles any service, G-Money and banks included, and
+// fills in what the others missed.
 //
 // Moved from the server (api/src/services/smsParser.service.ts) with the
 // message patterns unchanged. Differences from the server version:
@@ -8,64 +10,15 @@
 //  • "today" can be passed in, so results do not depend on the clock.
 
 import type { ParsedSms, SmsGroupMap, SmsPatternDef, SmsProvider } from "../types";
+import { cleanAmount, formatDateYYYYMMDD, normalizeCurrency, normalizeDate, readAnyMessage, splitParty } from "./read";
+
+export { cleanAmount, formatDateYYYYMMDD, normalizeDate, normalizeCurrency, detectDirection, detectProvider, readAnyMessage } from "./read";
 
 export interface ParseOptions {
   /** Formats taught by the user, newest first. Inactive ones are skipped. */
   patterns?: SmsPatternDef[];
   /** Date used when the message has none. Defaults to now. */
   today?: Date;
-}
-
-/**
- * Strips commas and non-numeric characters (except period) from amount string
- * and parses to float.
- */
-export function cleanAmount(rawAmount: string | null | undefined): number | null {
-  if (!rawAmount) return null;
-  const cleaned = rawAmount.replace(/,/g, "").trim();
-  const num = parseFloat(cleaned);
-  return isNaN(num) ? null : Math.round(num * 100) / 100;
-}
-
-/** Format Date to YYYY-MM-DD in local time */
-export function formatDateYYYYMMDD(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-/** Normalizes date string into YYYY-MM-DD; falls back to today. */
-export function normalizeDate(
-  rawDateStr?: string | null,
-  today: Date = new Date()
-): { date: string; isMissing: boolean } {
-  if (!rawDateStr || !rawDateStr.trim()) {
-    return { date: formatDateYYYYMMDD(today), isMissing: true };
-  }
-  const clean = rawDateStr.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-    return { date: clean, isMissing: false };
-  }
-  const parts = clean.split(/[/-]/);
-  if (parts.length === 3) {
-    if (parts[0].length === 4) {
-      return {
-        date: `${parts[0]}-${parts[1].padStart(2, "0")}-${parts[2].padStart(2, "0")}`,
-        isMissing: false,
-      };
-    } else if (parts[2].length === 4) {
-      return {
-        date: `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`,
-        isMissing: false,
-      };
-    }
-  }
-  const parsed = new Date(clean);
-  if (!isNaN(parsed.getTime())) {
-    return { date: formatDateYYYYMMDD(parsed), isMissing: false };
-  }
-  return { date: formatDateYYYYMMDD(today), isMissing: true };
 }
 
 const TELECEL_MARK = /Telecel|Vodafone/i;
@@ -160,8 +113,9 @@ export function parseMtn(text: string, today: Date = new Date()): ParsedSms | nu
   if (txMatch) transactionRef = txMatch[1].trim();
 
   // Note after "Reference:" or "Reference."
-  const refMatch = text.match(/Reference[:.]\s*(.+?)(?:\.\s*(?:Transaction ID|Trans ID|Current Balance)|$)/i);
-  if (refMatch) note = refMatch[1].trim();
+  // ("Reference: ." means there is none.)
+  const refMatch = text.match(/Reference[:.]\s*(.*?)(?:\s*\.\s*(?:Transaction ID|Trans ID|Current Balance)|$)/i);
+  if (refMatch && refMatch[1].trim()) note = refMatch[1].trim();
 
   if (senderName) senderName = senderName.replace(/[.,;]+$/, "").trim();
 
@@ -369,55 +323,37 @@ export function parseWithPatterns(
 
 /** Last-resort reader for messages that match no known format. */
 export function parseGeneric(text: string, today: Date = new Date()): ParsedSms {
-  let amount: number | null = null;
-  const amountMatch = text.match(/(?:GHS|GH[¢c]|GHC)\s*([\d,]+\.?\d*)/i);
-  if (amountMatch) amount = cleanAmount(amountMatch[1]);
+  return readAnyMessage(text, today);
+}
 
-  let transactionRef: string | null = null;
-  const txMatch = text.match(
-    /(?:Transaction ID|Trans\.?\s*ID|Txn\.?\s*ID|Tx ID|Reference ID|Ref ID|Ref|ID)[:\s]+([A-Za-z0-9/_-]+)/i
-  );
-  if (txMatch) {
-    transactionRef = txMatch[1].trim();
-  } else {
-    const numMatch = text.match(/\b\d{10,18}\b/);
-    if (numMatch) transactionRef = numMatch[0];
+/**
+ * Adds what the general reader found and the chosen reader missed (phone,
+ * date, reference...), and the direction of the money.
+ */
+function complete(r: ParsedSms, general: ParsedSms, original: string): ParsedSms {
+  const out: ParsedSms = { ...r, raw_message: original, direction: general.direction ?? null };
+  if (out.amount === null && general.amount !== null) out.amount = general.amount;
+  if (!out.transaction_ref && general.transaction_ref) out.transaction_ref = general.transaction_ref;
+  // Some readers leave the phone number inside the name ("0271234567 AMA BOAKYE").
+  if (out.sender_name) {
+    const party = splitParty(out.sender_name);
+    out.sender_name = party.name;
+    if (!out.sender_phone && party.phone) out.sender_phone = party.phone;
   }
-
-  let senderName: string | null = null;
-  const senderMatch = text.match(
-    /(?:from|by|Transfer From:?)\s+([A-Za-z0-9\s-]+?)(?:\s+(?:Current Balance|Available Balance|on|\.|\n|$))/i
-  );
-  if (senderMatch) senderName = senderMatch[1].trim().replace(/[.,;]+$/, "");
-
-  let entryDate = formatDateYYYYMMDD(today);
-  let dateMissing = true;
-  const dateMatch = text.match(/(\d{4}-\d{2}-\d{2}|\d{2}[/-]\d{2}[/-]\d{4})/);
-  if (dateMatch) {
-    const d = normalizeDate(dateMatch[1], today);
-    entryDate = d.date;
-    dateMissing = d.isMissing;
+  if (!out.sender_name && general.sender_name) out.sender_name = general.sender_name;
+  if (!out.sender_phone && general.sender_phone) out.sender_phone = general.sender_phone;
+  if (out.date_missing && !general.date_missing) {
+    out.entry_date = general.entry_date;
+    out.date_missing = false;
   }
-
-  let provider: SmsProvider = "UNKNOWN";
-  if (/MTN|MoMo/i.test(text)) provider = "MTN";
-  else if (TELECEL_MARK.test(text)) provider = "TELECEL";
-  else if (AT_MARK.test(text)) provider = "AT";
-  else if (/Bank|Credit Alert|GhanaPay/i.test(text)) provider = "BANK";
-
-  return {
-    provider,
-    amount,
-    entry_date: entryDate,
-    date_missing: dateMissing,
-    transaction_ref: transactionRef,
-    sender_name: senderName,
-    sender_phone: null,
-    note: null,
-    raw_message: text,
-    success: !!(amount && transactionRef),
-    pattern_name: "Generic Fallback",
-  };
+  if (!out.note && general.note) out.note = general.note;
+  if (out.provider === "UNKNOWN" || out.provider === "OTHER") {
+    if (general.provider !== "UNKNOWN") out.provider = general.provider;
+  }
+  // Money going out is never a payment received from a worker.
+  if (out.direction === "OUT") out.sender_name = out.sender_phone = null;
+  out.success = !!(out.amount && out.transaction_ref);
+  return out;
 }
 
 /**
@@ -429,35 +365,40 @@ export function parseGeneric(text: string, today: Date = new Date()): ParsedSms 
  * 5. The generic reader
  */
 export function parseSms(rawText: string, options: ParseOptions = {}): ParsedSms {
-  const text = (rawText || "").trim();
+  const original = (rawText || "").trim();
+  const text = normalizeCurrency(original);
   const today = options.today ?? new Date();
+  const general = readAnyMessage(text, today);
+  const done = (r: ParsedSms) => complete(r, general, original);
 
   const customResult = parseWithPatterns(text, options.patterns ?? [], today);
-  if (customResult && customResult.success) return customResult;
+  if (customResult && customResult.success) return done(customResult);
 
   const isTelecelText = TELECEL_LEADING_ID.test(text) || TELECEL_MARK.test(text);
   const isAtText = AT_MARK.test(text);
 
   if (isTelecelText) {
     const r = parseTelecel(text, today);
-    if (r && r.success) return r;
+    if (r && r.success) return done(r);
   }
   if (isAtText) {
     const r = parseAT(text, today);
-    if (r && r.success) return r;
+    if (r && r.success) return done(r);
   }
 
   const mtnResult = parseMtn(text, today);
-  if (mtnResult && mtnResult.success) return mtnResult;
+  if (mtnResult && mtnResult.success) return done(mtnResult);
 
   if (!isTelecelText) {
     const r = parseTelecel(text, today);
-    if (r && r.success) return r;
+    if (r && r.success) return done(r);
   }
   if (!isAtText) {
     const r = parseAT(text, today);
-    if (r && r.success) return r;
+    if (r && r.success) return done(r);
   }
+
+  if (general.success) return done(general);
 
   const candidates = [
     customResult,
@@ -467,10 +408,10 @@ export function parseSms(rawText: string, options: ParseOptions = {}): ParsedSms
   ].filter((r): r is ParsedSms => !!r && (r.amount !== null || r.transaction_ref !== null));
 
   if (candidates.length > 0) {
-    return candidates.find((c) => c.amount !== null && c.transaction_ref !== null) || candidates[0];
+    return done(candidates.find((c) => c.amount !== null && c.transaction_ref !== null) || candidates[0]);
   }
 
-  return parseGeneric(text, today);
+  return done(general);
 }
 
 /** Runs one regex and group map on a message (used when teaching a format). */
@@ -581,6 +522,13 @@ export function generateRegexPattern(
   }
 
   const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  // Numbers in the fixed text (balances, fees, times) change from one message
+  // to the next, so any number is accepted there.
+  const literal = (s: string) =>
+    s
+      .split(/(\d[\d,]*(?:\.\d+)?)/)
+      .map((part, i) => (i % 2 ? "\\d[\\d,]*(?:\\.\\d+)?" : escape(part)))
+      .join("");
 
   let pattern = "";
   let currentIndex = 0;
@@ -588,15 +536,21 @@ export function generateRegexPattern(
 
   nonOverlapping.forEach((t, i) => {
     const literalBefore = sms.slice(currentIndex, t.start);
-    if (literalBefore.length > 0) pattern += escape(literalBefore);
+    if (literalBefore.length > 0) pattern += literal(literalBefore);
     pattern += t.regexCapture;
     groupMap[t.field] = i + 1;
     currentIndex = t.end;
   });
 
-  if (currentIndex < sms.length) {
-    const snippet = sms.slice(currentIndex).trim().slice(0, 30);
-    if (snippet) pattern += `.*?(?:${escape(snippet)})?`;
+  // What follows the last marked value must be there too (its punctuation and
+  // next word), or a name at the end would be cut to one letter.
+  const rest = sms.slice(currentIndex);
+  if (!rest.trim()) {
+    pattern += "\\s*$";
+  } else {
+    const next = rest.match(/^\s*[^\sA-Za-z0-9]*\s*[A-Za-z]*/)?.[0] ?? "";
+    if (next.trim()) pattern += literal(next);
+    pattern += "[\\s\\S]*";
   }
 
   const match = sms.match(new RegExp(pattern, "i"));

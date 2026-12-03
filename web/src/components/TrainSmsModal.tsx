@@ -38,7 +38,7 @@ export function TrainSmsModal({
 
   // Form states for training
   const [name, setName] = useState('');
-  const [provider, setProvider] = useState<'MTN' | 'TELECEL' | 'AT' | 'BANK' | 'OTHER'>('MTN');
+  const [provider, setProvider] = useState<'MTN' | 'TELECEL' | 'AT' | 'GMONEY' | 'BANK' | 'OTHER'>('MTN');
   const [exampleSms, setExampleSms] = useState('');
   const [amount, setAmount] = useState('');
   const [transactionRef, setTransactionRef] = useState('');
@@ -316,6 +316,7 @@ export function TrainSmsModal({
                     <option value="MTN">MTN MoMo</option>
                     <option value="TELECEL">Telecel Cash</option>
                     <option value="AT">AT Money (AirtelTigo)</option>
+                    <option value="GMONEY">G-Money</option>
                     <option value="BANK">Bank Transfer Alert</option>
                     <option value="OTHER">Other / Merchant</option>
                   </select>
