@@ -8,15 +8,20 @@ import {
   FileSpreadsheet,
   Sparkles,
   Share2,
+  Settings,
+  Eye,
 } from 'lucide-react';
 import { api, reportFileError } from '../services/api';
+import { useDevice } from '../state/DeviceContext';
 
 interface NavbarProps {
   currentTab: 'dashboard' | 'leaderboard' | 'workers';
   onSelectTab: (tab: 'dashboard' | 'leaderboard' | 'workers') => void;
-  onOpenQuickAdd: () => void;
+  /** Left out on viewer devices. */
+  onOpenQuickAdd?: () => void;
   onOpenTrainModal?: () => void;
   onOpenShare: () => void;
+  onOpenSettings: () => void;
 }
 
 export function Navbar({
@@ -25,7 +30,9 @@ export function Navbar({
   onOpenQuickAdd,
   onOpenTrainModal,
   onOpenShare,
+  onOpenSettings,
 }: NavbarProps) {
+  const { device, canEdit } = useDevice();
   const handleExportAll = () => {
     void api.downloadLedgerReport().catch(reportFileError);
   };
@@ -114,14 +121,26 @@ export function Navbar({
               </button>
             )}
 
-            <button
-              onClick={onOpenQuickAdd}
-              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg bg-emerald-500 whitespace-nowrap hover:bg-emerald-400 text-slate-950 font-semibold text-sm shadow-md shadow-emerald-500/25 transition-all transform active:scale-95"
-            >
-              <Zap className="w-4 h-4 fill-current" />
-              <span className="hidden sm:inline">Quick Add (Paste SMS)</span>
-              <span className="sm:hidden">Add SMS</span>
-            </button>
+            {onOpenQuickAdd && (
+              <button
+                onClick={onOpenQuickAdd}
+                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg bg-emerald-500 whitespace-nowrap hover:bg-emerald-400 text-slate-950 font-semibold text-sm shadow-md shadow-emerald-500/25 transition-all transform active:scale-95"
+              >
+                <Zap className="w-4 h-4 fill-current" />
+                <span className="hidden sm:inline">Quick Add (Paste SMS)</span>
+                <span className="sm:hidden">Add SMS</span>
+              </button>
+            )}
+
+            {device && !canEdit && (
+              <span
+                title="This device only views records. Change it in Settings."
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-semibold"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">View only</span>
+              </span>
+            )}
 
             <button
               onClick={onOpenShare}
@@ -148,6 +167,15 @@ export function Navbar({
             >
               <Database className="w-4 h-4 text-cyan-400" />
               <span className="hidden lg:inline">Backup</span>
+            </button>
+
+            <button
+              onClick={onOpenSettings}
+              title="This device: name and role"
+              aria-label="Settings"
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-all"
+            >
+              <Settings className="w-4 h-4" />
             </button>
           </div>
         </div>

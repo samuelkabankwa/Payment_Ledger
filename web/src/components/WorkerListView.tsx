@@ -19,6 +19,7 @@ import {
   formatRelativeDays,
 } from '../utils/formatters';
 import { api, reportFileError } from '../services/api';
+import { useDevice } from '../state/DeviceContext';
 
 interface WorkerListViewProps {
   workers: Worker[];
@@ -38,6 +39,7 @@ export function WorkerListView({
   onOpenEditWorker,
   onOpenQuickAddWithWorker,
 }: WorkerListViewProps) {
+  const { canEdit } = useDevice();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | WorkerStatus>('ACTIVE');
 
@@ -99,13 +101,15 @@ export function WorkerListView({
             <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
             <span>Excel report</span>
           </button>
-          <button
-            onClick={onOpenAddWorker}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition-all"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Add New Worker / Driver</span>
-          </button>
+          {canEdit && (
+            <button
+              onClick={onOpenAddWorker}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition-all"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Add New Worker / Driver</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -233,17 +237,19 @@ export function WorkerListView({
                       >
                         {worker.status}
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenEditWorker(worker);
-                        }}
-                        className="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition-colors"
-                        title="Edit Worker Profile"
-                      >
-                        <Edit className="w-3.5 h-3.5" />
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenEditWorker(worker);
+                          }}
+                          className="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition-colors"
+                          title="Edit Worker Profile"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -333,18 +339,20 @@ export function WorkerListView({
                 {/* Actions Footer */}
                 <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenQuickAddWithWorker(worker.id);
-                      }}
-                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold text-xs transition-colors"
-                      title="Quick Add Payment"
-                    >
-                      <Zap className="w-3.5 h-3.5 fill-current" />
-                      <span>Add Payment</span>
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenQuickAddWithWorker(worker.id);
+                        }}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold text-xs transition-colors"
+                        title="Quick Add Payment"
+                      >
+                        <Zap className="w-3.5 h-3.5 fill-current" />
+                        <span>Add Payment</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

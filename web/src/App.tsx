@@ -8,6 +8,9 @@ import { QuickAddPaymentModal } from './components/QuickAddPaymentModal';
 import { AddWorkerModal } from './components/AddWorkerModal';
 import { TrainSmsModal } from './components/TrainSmsModal';
 import { ShareModal } from './components/ShareModal';
+import { DeviceSettingsModal } from './components/DeviceSettingsModal';
+import { isDeviceSetUp } from './data/device';
+import { useDevice } from './state/DeviceContext';
 import { onIncomingFile, type IncomingFile } from './native/sharedFiles';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { api } from './services/api';
@@ -27,6 +30,15 @@ export default function App() {
   const [isTrainModalOpen, setIsTrainModalOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [incomingFile, setIncomingFile] = useState<IncomingFile | null>(null);
+  const [settingsMode, setSettingsMode] = useState<'closed' | 'open' | 'first-run'>('closed');
+  const { canEdit } = useDevice();
+
+  // First run: ask for a device name and role once.
+  useEffect(() => {
+    void isDeviceSetUp().then((done) => {
+      if (!done) setSettingsMode((m) => (m === 'closed' ? 'first-run' : m));
+    });
+  }, []);
 
   // A share file opened with, or shared to, the phone app goes straight to its preview.
   useEffect(
@@ -123,8 +135,9 @@ export default function App() {
       <Navbar
         currentTab={selectedWorkerId ? 'workers' : currentTab}
         onSelectTab={handleSelectTab}
-        onOpenQuickAdd={() => handleOpenQuickAdd()}
-        onOpenTrainModal={() => setIsTrainModalOpen(true)}
+        onOpenQuickAdd={canEdit ? () => handleOpenQuickAdd() : undefined}
+        onOpenTrainModal={canEdit ? () => setIsTrainModalOpen(true) : undefined}
+        onOpenSettings={() => setSettingsMode('open')}
         onOpenShare={() => setIsShareOpen(true)}
       />
 
@@ -145,7 +158,7 @@ export default function App() {
               <DashboardView
                 key={refreshKey}
                 onSelectWorker={handleSelectWorker}
-                onOpenQuickAddWithWorker={(id) => handleOpenQuickAdd(id)}
+                onOpenQuickAddWithWorker={canEdit ? (id) => handleOpenQuickAdd(id) : undefined}
                 onViewAllWorkers={() => setCurrentTab('workers')}
               />
             )}
@@ -171,7 +184,7 @@ export default function App() {
 
       {/* Quick Add Payment (Paste SMS) Modal */}
       <QuickAddPaymentModal
-        isOpen={isQuickAddOpen}
+        isOpen={isQuickAddOpen && canEdit}
         onClose={() => setIsQuickAddOpen(false)}
         workers={workers}
         preselectedWorkerId={quickAddWorkerId}
@@ -181,7 +194,7 @@ export default function App() {
 
       {/* Add / Edit Worker Modal */}
       <AddWorkerModal
-        isOpen={isAddWorkerOpen}
+        isOpen={isAddWorkerOpen && canEdit}
         onClose={() => setIsAddWorkerOpen(false)}
         workerToEdit={workerToEdit}
         onSuccess={handleWorkerSaved}
@@ -189,7 +202,7 @@ export default function App() {
 
       {/* Standalone Train SMS Modal */}
       <TrainSmsModal
-        isOpen={isTrainModalOpen}
+        isOpen={isTrainModalOpen && canEdit}
         onClose={() => setIsTrainModalOpen(false)}
         onPatternSaved={() => showToast('success', 'SMS Pattern saved and active for future SMS!')}
         onShowToast={showToast}
@@ -204,6 +217,14 @@ export default function App() {
         }}
         onImported={handleWorkerSaved}
         incoming={incomingFile}
+      />
+
+      {/* This device: name and role */}
+      <DeviceSettingsModal
+        isOpen={settingsMode !== 'closed'}
+        firstRun={settingsMode === 'first-run'}
+        onClose={() => setSettingsMode('closed')}
+        onSaved={(msg) => showToast('success', msg)}
       />
 
       {/* Toasts Container */}

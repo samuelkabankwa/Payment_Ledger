@@ -55,6 +55,16 @@ const DEFAULT_MODES = ['Bank Transfer', 'Cash', 'Momo'];
 
 // ---------------------------------------------------------------- helpers
 
+const VIEW_ONLY_MESSAGE =
+  'This device is set to view only. To add or change records here, switch it to Recorder in Settings.';
+
+/** Viewer devices only read records; their screens hide these actions, and this stops the rest. */
+async function requireRecorder() {
+  if ((await getDevice()).role === 'viewer') {
+    throw new ApiError(403, { error: 'View only', message: VIEW_ONLY_MESSAGE });
+  }
+}
+
 const trimOrNull = (v: unknown): string | null => {
   if (v === undefined || v === null) return null;
   const s = String(v).trim();
@@ -157,6 +167,7 @@ export const api = {
     notes?: string;
     details?: Record<string, any>;
   }) {
+    await requireRecorder();
     const name = trimOrNull(data.name);
     if (!name) throw invalid('name', 'Name is required');
     const initial_debt = toAmount(data.initial_debt, 'initial_debt', 'zero-or-more');
@@ -207,6 +218,7 @@ export const api = {
       details?: Record<string, any>;
     }
   ) {
+    await requireRecorder();
     const changes: Partial<WorkerRecord> = {};
     if (data.name !== undefined) {
       const name = trimOrNull(data.name);
@@ -240,6 +252,7 @@ export const api = {
   },
 
   async markWorkerCleared(id: string) {
+    await requireRecorder();
     return api.updateWorker(id, { status: 'CLEARED' });
   },
 
@@ -274,6 +287,7 @@ export const api = {
       save_alias_if_new?: boolean;
     }
   ) {
+    await requireRecorder();
     const amount = toAmount(data.amount, 'amount', 'positive');
     const entry_date = toDay(data.entry_date, 'entry_date');
     const payment_mode = resolveMode(data);
@@ -350,6 +364,7 @@ export const api = {
       note?: string | null;
     }
   ) {
+    await requireRecorder();
     const changes: Partial<EntryRecord> = {};
     if (data.type !== undefined) changes.type = data.type === 'DEBT_ADDED' ? 'DEBT_ADDED' : 'PAYMENT';
     if (data.amount !== undefined) changes.amount = toAmount(data.amount, 'amount', 'positive');
@@ -389,6 +404,7 @@ export const api = {
   },
 
   async deleteLedgerEntry(workerId: string, entryId: string) {
+    await requireRecorder();
     const device = await getDevice();
     const worker = await db.transaction('rw', db.workers, db.entries, async () => {
       const worker = await liveWorker(workerId);
@@ -408,6 +424,7 @@ export const api = {
   },
 
   async createWorkerAlias(workerId: string, alias_name: string) {
+    await requireRecorder();
     const name = trimOrNull(alias_name);
     if (!name) throw invalid('alias_name', 'Alias name is required');
     const device = await getDevice();
@@ -426,6 +443,7 @@ export const api = {
   },
 
   async deleteWorkerAlias(workerId: string, aliasId: string) {
+    await requireRecorder();
     const device = await getDevice();
     await db.transaction('rw', db.aliases, async () => {
       const alias = await db.aliases.get(aliasId);
@@ -517,6 +535,7 @@ export const api = {
     date_missing?: boolean;
     is_active?: boolean;
   }) {
+    await requireRecorder();
     const name = trimOrNull(data.name);
     if (!name) throw invalid('name', 'Pattern name is required');
     const example_sms = trimOrNull(data.example_sms);
@@ -552,6 +571,7 @@ export const api = {
   },
 
   async toggleSmsPattern(id: string) {
+    await requireRecorder();
     const device = await getDevice();
     return out(
       await db.transaction('rw', db.sms_patterns, async () => {
@@ -565,6 +585,7 @@ export const api = {
   },
 
   async deleteSmsPattern(id: string) {
+    await requireRecorder();
     const device = await getDevice();
     await db.transaction('rw', db.sms_patterns, async () => {
       const p = await db.sms_patterns.get(id);

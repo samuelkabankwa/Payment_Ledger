@@ -19,6 +19,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { api, reportFileError } from '../services/api';
+import { useDevice } from '../state/DeviceContext';
 import { Worker, LedgerEntry, WorkerAlias } from '../types';
 import {
   formatCurrency,
@@ -44,6 +45,7 @@ export function WorkerDetailView({
   onOpenEditWorker,
   onShowToast,
 }: WorkerDetailViewProps) {
+  const { canEdit } = useDevice();
   const [worker, setWorker] = useState<Worker | null>(null);
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [aliases, setAliases] = useState<WorkerAlias[]>([]);
@@ -202,13 +204,15 @@ export function WorkerDetailView({
         </button>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => onOpenQuickAddWithWorker(worker.id)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 transition-all"
-          >
-            <Zap className="w-3.5 h-3.5 fill-current" />
-            <span>Add Payment (Paste SMS)</span>
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => onOpenQuickAddWithWorker(worker.id)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 transition-all"
+            >
+              <Zap className="w-3.5 h-3.5 fill-current" />
+              <span>Add Payment (Paste SMS)</span>
+            </button>
+          )}
 
           <button
             onClick={handleExportStatement}
@@ -218,15 +222,17 @@ export function WorkerDetailView({
             <span>Export Statement (.xlsx)</span>
           </button>
 
-          <button
-            onClick={() => onOpenEditWorker(worker)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition-all"
-          >
-            <Edit className="w-3.5 h-3.5" />
-            <span>Edit Profile</span>
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => onOpenEditWorker(worker)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition-all"
+            >
+              <Edit className="w-3.5 h-3.5" />
+              <span>Edit Profile</span>
+            </button>
+          )}
 
-          {worker.status !== 'CLEARED' && (
+          {canEdit && worker.status !== 'CLEARED' && (
             <button
               onClick={() => setIsConfirmingClear(true)}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 text-xs font-semibold transition-all"
@@ -427,37 +433,41 @@ export function WorkerDetailView({
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-900 border border-slate-700/80 text-xs font-semibold text-slate-200 group"
                 >
                   <span>{alias.alias_name}</span>
-                  <button
-                    type="button"
-                    onClick={() => setDeletingAlias(alias)}
-                    className="text-slate-500 hover:text-rose-400 p-0.5 rounded transition-colors"
-                    title={`Delete alias ${alias.alias_name}`}
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => setDeletingAlias(alias)}
+                      className="text-slate-500 hover:text-rose-400 p-0.5 rounded transition-colors"
+                      title={`Delete alias ${alias.alias_name}`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
                 </span>
               ))
             )}
           </div>
 
           {/* Add Alias Form */}
-          <form onSubmit={handleAddAlias} className="flex items-center gap-2 pt-2">
-            <input
-              type="text"
-              value={newAliasName}
-              onChange={(e) => setNewAliasName(e.target.value)}
-              placeholder="e.g. DEBRINGO VENTURES or NANA ODURO"
-              className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-            <button
-              type="submit"
-              disabled={isAddingAlias || !newAliasName.trim()}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Alias</span>
-            </button>
-          </form>
+          {canEdit && (
+            <form onSubmit={handleAddAlias} className="flex items-center gap-2 pt-2">
+              <input
+                type="text"
+                value={newAliasName}
+                onChange={(e) => setNewAliasName(e.target.value)}
+                placeholder="e.g. DEBRINGO VENTURES or NANA ODURO"
+                className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="submit"
+                disabled={isAddingAlias || !newAliasName.trim()}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Alias</span>
+              </button>
+            </form>
+          )}
         </div>
 
         {/* Flexible Details Section */}
@@ -536,13 +546,15 @@ export function WorkerDetailView({
               </button>
             </div>
 
-            <button
-              onClick={() => onOpenQuickAddWithWorker(worker.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 transition-all"
-            >
-              <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>+ Add Entry</span>
-            </button>
+            {canEdit && (
+              <button
+                onClick={() => onOpenQuickAddWithWorker(worker.id)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 transition-all"
+              >
+                <Zap className="w-3.5 h-3.5 fill-current" />
+                <span>+ Add Entry</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -680,24 +692,26 @@ export function WorkerDetailView({
 
                     {/* Actions */}
                     <td className="py-3 px-4 text-right font-sans">
-                      <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={() => setEditingEntry(entry)}
-                          className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                          title="Edit Entry"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingEntry(entry)}
-                          className="p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
-                          title="Delete Entry"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {canEdit && (
+                        <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={() => setEditingEntry(entry)}
+                            className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                            title="Edit Entry"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingEntry(entry)}
+                            className="p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                            title="Delete Entry"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
